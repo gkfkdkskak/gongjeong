@@ -1,0 +1,2104 @@
+<!doctype html>
+<html lang="ko" data-github>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공정관리</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:#152a38;font:15px system-ui,sans-serif}header{background:#102c3c;color:white;padding:26px max(24px,calc((100vw - 1320px)/2))}h1,h2,p{margin:0}header p{margin-top:6px;color:#c4d7de}main{max-width:1368px;margin:auto;padding:24px}section{background:white;border:1px solid #dce6eb;border-radius:16px;margin-bottom:18px;padding:18px}form,.toolbar,.legend{display:flex;gap:12px;align-items:end;flex-wrap:wrap}label{display:grid;gap:5px;font-weight:650}input,select,button{font:inherit;padding:8px 11px;border:1px solid #aebec6;border-radius:8px;background:white;color:inherit}button{cursor:pointer}button.primary{background:#0f655a;color:white;border-color:#0f655a}form{margin-top:14px}small,.muted{color:#506774}.toolbar{justify-content:space-between;align-items:center}.nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.legend{margin:14px 0}.chip{padding:4px 8px;border-radius:5px;background:#dae5f6}.pipe{background:#bde9db}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:1040px}th,td{border:1px solid #dce6eb;padding:7px;text-align:center}th{text-align:center;background:#f4f8fa}td:first-child,td:nth-child(2){text-align:left}td:nth-child(2){min-width:142px}td.day{min-width:43px}.steel{background:#dae5f6;color:#20426a}.pipe{color:#104e40}.sun{background:#f7e8e7}.actions{white-space:nowrap}.actions button{font-size:13px;padding:5px 7px}.note{margin-top:10px}.dates{white-space:nowrap}#status{min-height:1.4em;margin-top:8px;color:#285c53}@media(max-width:600px){main{padding:12px}section{padding:12px}header{padding:20px}}
+.zoom-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0;color:#36485a;font-size:14px}.zoom-tools output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}.zoom-tools button{min-height:32px}.zoom-tools button:disabled{opacity:.45}
+#original-sheet,#schedule{zoom:var(--schedule-zoom,1)}
+.auto-dialog{width:min(420px,90vw);box-sizing:border-box;border:1px solid #c4d2dc;border-radius:12px;padding:24px;color:#233b50;box-shadow:0 12px 48px #142c4940}.auto-dialog::backdrop{background:#172c4166}.auto-dialog input{width:5em}.auto-dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.auto-dialog form{display:block}
+.auto-dialog{width:min(760px,94vw);max-height:90vh;overflow:auto}.auto-dialog fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0;padding:14px;border:1px solid #bdcfd7;border-radius:8px}.auto-dialog fieldset label{display:grid;gap:4px}.auto-dialog fieldset input,.auto-dialog fieldset select{width:100%;box-sizing:border-box}.auto-dialog fieldset [hidden]{display:none}.auto-dialog footer{position:sticky;bottom:0;background:white;padding:10px 0}
+#schedule{--area-width:125px;--trade-width:142px;--date-width:77px;table-layout:fixed;min-width:0;width:calc(var(--area-width) + var(--trade-width) + var(--date-width) * var(--date-count,1))}
+
+.schedule-date-controls [hidden]{display:none}
+#schedule col.area-column{width:var(--area-width)}
+#schedule col.trade-column{width:var(--trade-width)}
+#schedule col.date-column{width:var(--date-width)}
+#schedule td{min-width:0;overflow-wrap:anywhere}
+#schedule tbody td{height:36px;box-sizing:border-box}
+#schedule .group-area,#schedule .schedule-trade{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#schedule .source-day{position:relative;white-space:nowrap;overflow:visible}
+#schedule .schedule-label{position:absolute;inset:0 0 0 0;display:flex;align-items:center;pointer-events:none}
+#schedule .schedule-label>span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 6px}
+#schedule .schedule-label.is-extended{left:calc(-1 * var(--date-width) * var(--label-left));right:auto;width:calc(var(--date-width) * var(--label-columns) - 1px);z-index:1;text-align:left}
+#schedule .schedule-label.is-extended,#schedule .schedule-label.is-extended>span{background:transparent}
+#schedule .schedule-label.is-extended>span{color:#172b34;text-shadow:0 0 2px white,0 0 2px white}
+#schedule .schedule-label.has-parts>span{display:flex;align-items:center;justify-content:center;height:100%}
+#schedule .schedule-label.has-parts>span>span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#schedule .schedule-label.is-wrapped>span,#schedule .schedule-label.has-parts>span>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:14px;max-height:28px}
+#schedule .schedule-label.has-parts>span{display:flex}
+
+
+#schedule thead th.schedule-today-heading{background:#d1f4f1;color:#004f52;box-shadow:inset 0 0 0 2px #007c82}
+#schedule .schedule-today-work::after,#schedule .schedule-today-blank::after{content:"";position:absolute;pointer-events:none;z-index:1;top:0;bottom:0;left:calc(var(--date-width) * var(--today-offset));width:min(var(--date-width),100%);box-sizing:border-box}
+#schedule .schedule-today-work::after{border:2px solid #007c82}
+#schedule .schedule-today-blank::after{background:#007c820d;border-inline:1px solid #007c8255}
+#schedule th.weekday-saturday{background:#b7e1fa;color:#174e70}
+#schedule th.weekday-holiday{background:#ffd4d4;color:#a22328}
+#schedule .date-open{display:grid;justify-items:center;gap:2px;width:100%;font:inherit;line-height:1.2;color:inherit;background:transparent;border:0;padding:2px;white-space:nowrap;cursor:pointer}
+#schedule [data-date-index]{cursor:pointer}#schedule [data-date-index]:hover{outline:2px solid #5295a5;outline-offset:-2px}
+#date-entry{border:0;border-radius:12px;width:min(860px,94vw);max-height:88vh;overflow:auto;box-sizing:border-box;padding:20px}
+#date-entry::backdrop{background:#172c4166}#date-entry section[hidden]{display:none}#date-entry .dialog-head{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.rule-palette{grid-column:1/-1}.swatch-grid{display:flex;flex-wrap:wrap;gap:6px;padding:5px 0}.swatch-grid button{width:30px;height:30px;padding:0;border:1px solid #8395a0;border-radius:5px}.swatch-grid button[aria-pressed=true]{outline:2px solid #19364a;outline-offset:1px;font-weight:bold}
+.schedule-filters{display:grid;grid-template-columns:auto auto;gap:12px;align-items:start}
+.area-filter{position:relative}
+.area-filter summary{cursor:pointer;padding:8px;border:1px solid #cbd5e1;border-radius:6px;white-space:nowrap}
+.area-filter-panel{position:absolute;top:100%;left:0;z-index:10;width:max-content;max-width:min(280px,80vw);background:white;border:1px solid #cbd5e1;border-radius:6px;padding:8px;box-shadow:0 4px 12px #0002}
+#area-filter-options{max-height:260px;overflow:auto}
+#area-filter-options label{display:flex;align-items:center;gap:8px;padding:4px}
+#area-filter-options input{width:auto;margin:0}
+.schedule-controls{flex:1;min-width:0}
+.schedule-top .panel-toggle{flex-wrap:wrap;align-items:center;min-width:0;margin-bottom:0}
+.schedule-top .schedule-import{position:relative;display:flex;flex-wrap:wrap;gap:6px 10px;min-width:0;margin:0}
+.schedule-import #source-name{font-size:14px;overflow-wrap:anywhere}
+.schedule-import-input{position:absolute;width:1px;height:1px;padding:0;clip-path:inset(50%);overflow:hidden}
+.schedule-import-input:focus-visible+label{outline:2px solid #0f655a;outline-offset:2px}
+.schedule-controls .import-help,#import-status{margin:6px 0 0}
+#import-status:empty{display:none}
+.schedule-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#open-zoning{flex:none;width:clamp(75px,19vw,148px);display:grid;justify-items:stretch;gap:4px;padding:5px;font-size:12px;text-align:center;cursor:zoom-in}
+#zoning-thumbnail:empty{display:none}
+#zoning-thumbnail{display:block;position:relative;overflow:hidden;aspect-ratio:16/10;background:#f1f5f9;pointer-events:none}
+#zoning-thumbnail img{width:100%;height:100%;object-fit:contain}
+#zoning-thumbnail iframe{position:absolute;inset:0;width:400%;height:400%;border:0;transform:scale(.25);transform-origin:top left;pointer-events:none}
+#construction-work-list{display:grid;gap:8px}
+#construction-work-list label{display:grid;gap:4px;padding:8px;border:1px solid #dce6eb;border-radius:6px}
+#construction-work-list select{max-width:100%}
+#schedule td[data-construction-work]{cursor:pointer}
+#construction-settings label{display:grid;gap:4px;margin:10px 0}
+#construction-settings textarea{font:inherit;width:100%;resize:vertical;padding:8px}
+#zoning-dialog{width:min(1100px,calc(100vw - 24px));max-width:none}
+.zoning-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+#zoning-close{margin-left:auto}
+#zoning-name{overflow-wrap:anywhere}
+#zoning-preview>iframe{width:100%;height:70vh;border:1px solid #cbd5e1}
+#zoning-preview>img{display:block;max-width:100%;max-height:70vh;margin:auto;object-fit:contain}
+</style>
+<style>
+#original-sheet{min-width:100%;width:max-content;table-layout:fixed}.original-scroll{max-height:72vh;border:1px solid #dce6eb}.original-scroll td,.original-scroll th{padding:2px 4px;text-align:left;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle}.original-scroll th{position:sticky;top:0;z-index:1;text-align:center;font-size:11px}.original-scroll td:nth-child(2){min-width:0}.workbook-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.workbook-tools a{color:#0f655a}.sheet-tabs{display:flex;flex-wrap:wrap;gap:6px}.sheet-tabs button[aria-selected=true]{background:#0f655a;color:white}.panel-toggle{display:flex;gap:6px;margin-bottom:14px}.panel-toggle button[aria-pressed=true]{background:#102c3c;color:white}
+.zoom-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0;color:#36485a;font-size:14px}.zoom-tools output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}.zoom-tools button{min-height:32px}.zoom-tools button:disabled{opacity:.45}
+#original-sheet,#schedule{zoom:var(--schedule-zoom,1)}
+</style>
+<style>
+.formwork{background:#fff0c9;color:#634700}.pour{background:#f8d8d3;color:#772d23}.other{background:#e9e1f4;color:#523576}.source-day{font-size:12px;overflow-wrap:anywhere}.group-start td{border-top:2px solid #94aab4}.group-area{min-width:125px;background:#f4f8fa;font-weight:650}#schedule .group-area,#schedule .schedule-trade,#schedule thead tr:first-child th:nth-child(-n+2){position:sticky;z-index:1}
+#schedule .group-area,#schedule thead tr:first-child th:first-child{left:0}
+#schedule .schedule-trade,#schedule thead tr:first-child th:nth-child(2){left:var(--area-width);box-shadow:1px 0 #c0d0da}
+#schedule .schedule-trade{background:#fff}
+
+#schedule thead tr:first-child th:nth-child(-n+2){z-index:2;background:#f1f6f8}.import{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.import label{display:inline-block;cursor:pointer;border:1px solid #aebec6;padding:8px 11px;border-radius:8px}
+.zoom-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0;color:#36485a;font-size:14px}.zoom-tools output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}.zoom-tools button{min-height:32px}.zoom-tools button:disabled{opacity:.45}
+#original-sheet,#schedule{zoom:var(--schedule-zoom,1)}
+</style>
+<style>
+.manual{background:#d2f3ee;color:#174b48}.rule-settings{margin:12px 0}.rule-settings input{width:80px}.rule-settings label{display:inline-flex;flex-direction:row;align-items:center}.manual-table{min-width:680px;margin-top:12px}.source-day.pipe,.source-day.manual{white-space:pre-line}
+.zoom-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0;color:#36485a;font-size:14px}.zoom-tools output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}.zoom-tools button{min-height:32px}.zoom-tools button:disabled{opacity:.45}
+#original-sheet,#schedule{zoom:var(--schedule-zoom,1)}
+
+/* Schedule controls */
+.app-header{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-block:14px;min-height:64px;background:linear-gradient(105deg,#102c3c,#174754);border-bottom:3px solid #329a92}
+.app-header h1{font-size:24px;letter-spacing:-.04em;line-height:1.2}
+.app-header #shared-status{font-size:13px;color:#d5e5ea}
+.app-header #refresh-schedule{padding:5px 9px;font-size:13px}
+#schedule-access{max-width:1320px;margin:12px auto;padding:0 16px}
+#schedule-access [hidden],main[hidden]{display:none}
+[data-viewer] :is(#import-file,.schedule-import label,#choose-zoning,#open-auto-settings){display:none}
+main{padding-block-start:16px}
+.schedule-card{padding:16px;border-color:#d6e3e9;box-shadow:0 5px 18px #102c3c0a}
+.schedule-top{gap:12px;padding-bottom:12px;border-bottom:1px solid #e5edf1}
+.schedule-controls{display:grid;align-content:start;gap:9px}
+.schedule-actions,.schedule-settings,.schedule-files{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.schedule-actions .panel-toggle{gap:2px;padding:3px;background:#edf4f6;border-radius:9px}
+.schedule-actions .panel-toggle button{border:0;padding:7px 10px;background:transparent;font-weight:650;white-space:nowrap}
+.schedule-actions .panel-toggle button[aria-pressed=true]{background:#153c4c;color:white}
+.schedule-settings button,.schedule-files button,.schedule-files select,.schedule-files .import label{font-size:13px;min-height:34px;padding:6px 9px}
+.schedule-files{padding:7px;border:1px solid #e0eaf0;background:#f6f9fa;border-radius:9px}
+.schedule-files .import label{border-color:#b6d8d4;background:#e5f4f1;color:#135b54;font-weight:680;cursor:pointer}
+.schedule-files .import label:hover,.schedule-settings button:hover,.schedule-files button:hover{border-color:#40938f}
+.schedule-files #source-name{font-size:13px;color:#3e5966;min-width:65px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.active-workbook-version{font-size:13px;font-weight:600}
+.schedule-files #active-workbook-version{width:min(240px,50vw)}
+.schedule-controls #import-status{margin:0;font-size:13px}
+.schedule-top #open-zoning{width:clamp(74px,13vw,112px);border-color:#dae6eb;border-radius:10px;background:#f7fafb}
+#zoning-thumbnail{aspect-ratio:2/1;border-radius:5px}
+.schedule-card .zoom-tools{margin:9px 0;gap:6px;font-size:13px}
+.schedule-card .zoom-tools button{padding:3px 8px;min-height:28px}
+#planner-panel>.toolbar{gap:8px;padding:4px 0 0}
+#schedule-title{font-size:clamp(19px,2vw,24px);letter-spacing:-.025em}
+.schedule-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;align-items:start}
+.schedule-top #open-zoning{grid-column:3;grid-row:1}
+.schedule-view-tools{justify-content:flex-end;align-items:end;gap:6px;align-self:center}
+.schedule-view-tools[hidden]{display:none}
+.schedule-view-tools .schedule-filters{gap:6px;align-items:end}
+.schedule-view-tools label{font-size:14px;gap:3px}
+.schedule-view-tools :is(select,input,button,summary){min-height:34px;padding:6px 8px}
+.schedule-view-tools .schedule-date-controls{align-items:end;gap:6px}
+.schedule-view-tools .area-filter-panel{left:auto;right:0}
+@media(max-width:900px){
+  .schedule-top{grid-template-columns:minmax(0,1fr) auto}
+  .schedule-top #open-zoning{grid-column:2;grid-row:1}
+  .schedule-view-tools{grid-column:1/-1;justify-content:flex-start}
+  .schedule-view-tools .area-filter-panel{right:auto;left:0}
+}
+#export-schedule{border-color:#a1c8c4;color:#175e57}
+#building-color-index,#rule-color-index{gap:6px;font-size:13px;margin:8px 0}
+#planner-panel>.scroll{border:1px solid #dce6eb;border-radius:8px}
+#workbook-history .history-controls{padding:10px;border-radius:8px;background:#f4f8fa}
+#history-delete{color:#9b2424;border-color:#e0b6b6}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #188680;outline-offset:2px}
+@media(max-width:600px){
+  .app-header{min-height:54px;padding:11px 12px}
+  main{padding-block-start:9px}
+  .schedule-card{padding:10px}
+  .schedule-top{gap:6px}
+  .schedule-settings button,.schedule-files button,.schedule-files select,.schedule-files .import label{font-size:12px}
+  .schedule-files #source-name{flex-basis:100%;order:10}
+}
+</style>
+<header class="app-header"><h1>공정관리</h1><div id="shared-status" role="status">공유 공정표에 연결하는 중…</div><button type="button" id="refresh-schedule">공유 공정표 새로고침</button></header>
+<div id="schedule-access" hidden></div>
+<main inert>
+<section class="schedule-card">
+<div class="schedule-top"><div class="schedule-controls"><div class="schedule-actions"><div class="panel-toggle" role="group" aria-label="공정표 보기"><button id="show-original" aria-pressed="false">엑셀 원본 보기</button><button id="show-planner" aria-pressed="true">전기 공정 포함</button></div><div class="schedule-settings"><button type="button" id="open-construction-settings" aria-haspopup="dialog">공종 분류 설정</button><button type="button" id="open-auto-settings" aria-haspopup="dialog">전기 공정 자동 설정</button></div></div>
+<div class="schedule-files" role="group" aria-label="엑셀과 공정표 버전"><div class="import schedule-import"><input type="file" id="import-file" accept=".xlsx" class="schedule-import-input"><label for="import-file" title="주간 또는 DL 월간 공정표의 .xlsx 파일을 선택하세요.">공유 공정표 엑셀 등록</label></div><span id="source-name"></span>
+</div>
+<p id="import-status" role="status" class="muted"></p>
+</div>
+<div class="nav schedule-view-tools" id="schedule-view-tools" role="group" aria-label="공정표 표시와 출력"><div class="schedule-filters">
+<details id="area-filter" class="area-filter">
+<summary id="area-filter-summary">동·구간 · 전체</summary>
+<div class="area-filter-panel"><button type="button" id="area-filter-reset">전체 보기</button><div id="area-filter-options"></div></div>
+</details>
+<label>기간<select id="period"><option value="7">1주</option><option value="14">2주</option><option value="21">3주</option><option value="28">4주</option><option value="2m">2달</option><option value="3m">3달</option><option value="all" selected>전체보기</option><option value="custom">직접 지정</option></select></label>
+</div><div class="nav schedule-date-controls"><button id="prev" aria-label="이전 주">‹</button><label>시작일<input id="view" type="date"></label><label id="custom-end-field" hidden>종료일<input id="custom-end" type="date"></label><button id="next" aria-label="다음 주">›</button><button type="button" id="export-schedule">엑셀 출력</button></div></div>
+<button type="button" id="open-zoning" aria-label="조닝 도면 크게 보기 또는 불러오기" aria-haspopup="dialog">
+<span id="zoning-thumbnail" aria-hidden="true"></span><span>조닝 도면</span>
+</button></div>
+<dialog class="auto-dialog" id="zoning-dialog" aria-labelledby="zoning-title">
+<h2 id="zoning-title">조닝 도면</h2>
+<div class="zoning-toolbar">
+<button type="button" id="choose-zoning">도면 불러오기</button>
+<input type="file" id="zoning-file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden>
+<a id="zoning-open-file" target="_blank" rel="noopener" hidden>새 탭에서 열기</a>
+<button type="button" id="zoning-close">닫기</button>
+</div>
+<p id="zoning-name" class="note muted">PDF, PNG, JPG 또는 WebP 도면을 선택하세요.</p>
+<p id="zoning-status" class="note muted" role="status"></p>
+<div id="zoning-preview"></div>
+</dialog>
+<dialog class="auto-dialog" id="construction-settings" aria-labelledby="construction-settings-title">
+<h2 id="construction-settings-title">공종 분류 설정</h2>
+<form id="construction-settings-form">
+<p class="note">작업명에 포함될 단어를 쉼표 또는 줄바꿈으로 구분하세요. 어느 쪽에도 해당하지 않는 작업은 기타로 분류합니다.</p>
+<label>철근 키워드<textarea name="steel" rows="2"></textarea></label>
+<label>형틀/타설 키워드<textarea name="formwork" rows="3"></textarea></label>
+<label>두 공종에 모두 해당할 때<select name="priority"><option value="steel">철근 우선</option><option value="formwork">형틀/타설 우선</option></select></label>
+<p class="note" id="construction-settings-status" role="status"></p>
+<footer><button type="button" id="reset-construction-settings">기본값 복원</button><button type="button" id="cancel-construction-settings">취소</button><button type="submit" class="primary">저장</button></footer>
+</form>
+</dialog>
+<dialog class="auto-dialog" id="auto-settings" aria-labelledby="auto-settings-title">
+<h2 id="auto-settings-title">전기 공정 자동 설정</h2>
+<form id="auto-settings-form">
+<p class="note">공정별로 기준 작업과 배치할 작업일을 지정하세요. 일요일은 건너뜁니다. 시작 작업일 이전을 선택하면 기준 작업 기간보다 앞에 배치할 수 있습니다.</p>
+<div id="rule-list"></div><button type="button" id="add-rule">＋ 공정 추가</button>
+<template id="rule-template"><fieldset><legend>공정 규칙</legend>
+<label>전기 공정명<input data-field="name" required maxlength="80" placeholder="예: 천장 배관"></label>
+<div class="rule-palette"><span>공정 색상</span><input type="hidden" data-field="color"><div class="swatch-grid" role="group" aria-label="공정 색상 견본"></div></div>
+<label>기준 작업<select data-field="trigger"><option value="wall">벽체·옹벽 철근</option><option value="form">옹벽 거푸집·형틀</option><option value="slab">바닥·슬래브 철근</option><option value="text">원본 작업명 직접 지정</option></select></label>
+<label>원본 작업명에 포함된 키워드 (쉼표 또는 줄바꿈으로 구분)<textarea data-field="keyword" rows="2" maxlength="1000" placeholder="예: 벽체 철근, 옹벽 철근, 슬래브 철근"></textarea></label>
+<label>배치 기준<select data-field="anchor"><option value="end">종료 작업일부터 앞으로</option><option value="start">시작 작업일부터 뒤로</option><option value="before-start">시작 작업일 이전</option></select></label>
+<label>기준에서 이동 (작업일)<input data-field="offset" type="number" required min="0" max="365"></label>
+<label>배치 기간 (작업일)<input data-field="duration" type="number" required min="1" max="365"></label>
+<label>배치 층<select data-field="level"><option value="same">같은 층</option><option value="next">위층</option></select></label>
+<button type="button" class="remove-rule">공정 삭제</button></fieldset></template>
+<footer><button type="button" id="cancel-auto-settings">취소</button><button class="primary" type="submit">저장</button></footer>
+</form></dialog>
+<div class="zoom-tools" role="group" aria-label="공정표 배율">
+<span>공정표 배율</span><button type="button" id="zoom-out" aria-label="공정표 축소">−</button><output id="zoom-value" aria-live="polite">100%</output><button type="button" id="zoom-in" aria-label="공정표 확대">＋</button><button type="button" id="zoom-reset">기본 크기</button>
+</div>
+<div id="original-panel" hidden>
+<div class="workbook-tools"><div class="sheet-tabs" id="sheet-tabs" role="tablist" aria-label="엑셀 시트"></div><a id="download-source" download>원본 엑셀 다운로드</a><label><span><input type="checkbox" id="show-hidden"> 숨긴 날짜도 표시</span></label></div>
+<p id="workbook-status" role="status" class="muted">엑셀 원본을 읽는 중입니다…</p>
+<div class="scroll original-scroll"><table id="original-sheet" aria-label="엑셀 원본 공정표"></table></div>
+<p class="note muted">그림과 도형까지 확인하려면 원본 엑셀을 내려받아 열어 주세요.</p>
+</div>
+<div id="planner-panel">
+<div class="toolbar"><h2 id="schedule-title">전체 기간 공정표</h2></div>
+<div class="legend" id="building-color-index" aria-label="건축 공정 범례"></div>
+<div class="legend" id="rule-color-index" aria-label="전기 공정 색인표"></div>
+<div class="scroll"><table id="schedule" aria-label="공정표"></table></div>
+</div>
+</section>
+<dialog class="auto-dialog" id="construction-work" aria-labelledby="construction-work-title">
+<h2 id="construction-work-title">작업별 공종</h2>
+<p class="note muted" id="construction-work-location"></p>
+<form id="construction-work-form">
+<div id="construction-work-list"></div>
+<p class="note" id="construction-work-status" role="status"></p>
+<footer><button type="button" id="construction-work-register">수동 일정 등록</button><button type="button" id="construction-work-close">닫기</button><button type="submit" class="primary">저장</button></footer>
+</form>
+</dialog>
+<dialog id="date-entry" aria-labelledby="date-entry-title"><div class="dialog-head"><h2 id="date-entry-title">수동 일정 등록</h2><button type="button" id="close-date-entry">닫기</button></div>
+<label>등록할 공정<select id="date-entry-type"><option value="electric">전기</option><option value="steel">철근</option></select></label>
+<section id="electric-entry-panel"><h2 id="manual-title">전기 공정 수동 등록</h2>
+<form id="manual-entry">
+<label>동·구간<input name="area" list="manual-areas" required maxlength="60" placeholder="예: A존 5동"></label><datalist id="manual-areas"></datalist>
+<label>층<input name="floor" maxlength="16" placeholder="예: B2"></label>
+<label>작업명<input name="kind" list="manual-kinds" required maxlength="80" placeholder="예: 바닥 배관"></label><datalist id="manual-kinds"><option value="벽체배관"><option value="바닥 박스 취부"><option value="바닥 배관"></datalist>
+<label>시작일<input name="start" type="date" required></label>
+<label>종료일<input name="end" type="date"></label>
+<button class="primary" id="manual-submit">일정 추가</button><button id="manual-cancel" type="button" hidden>취소</button>
+</form>
+<p class="note muted">하루 작업은 시작일만 입력하면 됩니다. 수동 일정도 일요일을 제외합니다.</p>
+<p id="manual-status" role="status"></p>
+<div class="scroll"><table class="manual-table" id="manual-list" aria-label="수동 등록한 전기 공정"></table></div>
+</section>
+<section id="steel-entry-panel" hidden>
+<h2 id="form-title">철근 공정 수동 등록</h2>
+<form id="entry">
+<label>동·구간<input name="area" required maxlength="60" placeholder="예: A존 5동"></label>
+<label>기준 공정<select name="kind"><option>벽체 철근</option><option>옹벽 철근</option></select></label>
+<label>시작일<input name="start" type="date" required></label>
+<label>종료일<input name="end" type="date" required></label>
+<button class="primary" id="submit">공정 추가</button><button type="button" id="cancel" hidden>취소</button>
+</form>
+<p class="note muted">등록한 철근 공정에도 설정한 자동 배치 규칙이 적용됩니다.</p>
+<p id="status" role="status"></p>
+</section>
+<section id="steel-entry-list" hidden><h2>수동 등록한 철근 공정</h2><p class="note muted">공유 공정표에 등록한 일정은 다른 접속자도 볼 수 있습니다.</p><div class="scroll"><table id="list" aria-label="수동 등록한 철근 공정"></table></div></section></dialog>
+</main>
+<script>
+const dayMs = 86400000;
+const iso = number => new Date(number).toISOString().slice(0, 10);
+const add = (date, days) => iso(Date.parse(date) + days * dayMs);
+const weekday = date => new Date(date).getUTCDay();
+// 한국천문연구원 2026·2027년 달력자료, 인사혁신처 2026년 공휴일 개정 안내.
+const publicHolidays = {
+  '2026': new Set('01-01 02-16 02-17 02-18 03-01 03-02 05-01 05-05 05-24 05-25 06-03 06-06 07-17 08-15 08-17 09-24 09-25 09-26 10-03 10-05 10-09 12-25'.split(' ')),
+  '2027': new Set('01-01 02-06 02-07 02-08 02-09 03-01 05-01 05-03 05-05 05-13 06-06 07-17 07-19 08-15 08-16 09-14 09-15 09-16 10-03 10-04 10-09 10-11 12-25 12-27'.split(' '))
+};
+function weekdayStyle(date) {
+  const day = weekday(date);
+  if (day === 0 || publicHolidays[date.slice(0,4)]?.has(date.slice(5))) return 'weekday-holiday';
+  return day === 6 ? 'weekday-saturday' : '';
+}
+function localScheduleDate(now = new Date()) {
+  return iso(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+}
+function defaultScheduleStart(now = new Date()) {
+  const today = localScheduleDate(now);
+  return add(today,-((weekday(today)+6)%7));
+}
+const short = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(8, 10));
+function entryJobs(entry) {
+  const days = [];
+  for (let date=entry.start;date<=entry.end;date=add(date,1)) {
+    if(weekday(date)!==0) days.push(date);
+  }
+  return placements({trigger:'wall',label:entry.kind,floor:null,dates:days});
+}
+const key = 'gongjeong-vmf-v1';
+let entries = [];
+const sourceKey = 'gongjeong-source-v2';
+const workbookKey = 'gongjeong-original-v3';
+const manualKey = 'gongjeong-manual-v4';
+const settingsKey = 'gongjeong-rules-v4';
+let manualEntries = [];
+let boxOffset = 0;
+let source = {name:'불러온 공정표 없음'};
+const excelDate = serial => iso(Date.UTC(1899,11,30) + Number(serial) * dayMs);
+function column(index) {
+  let result = '';
+  for (let n = index; n > 0; n = Math.floor((n-1)/26)) result = String.fromCharCode(65+(n-1)%26) + result;
+  return result;
+}
+function floorNumber(label) {
+  const basement = /(?:\bB\s*|지하\s*)([1-9]\d*)\s*(?:F|층)?/i.exec(label);
+  if (basement) return -Number(basement[1]);
+  const upper = /(?:지상\s*)?\b([1-9]\d*)\s*(?:F\b|층)/i.exec(label);
+  return upper ? Number(upper[1]) : null;
+}
+const areaFilterKey = 'schedule-selected-areas-v1';
+let selectedAreas = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(areaFilterKey));
+  if (Array.isArray(saved)) selectedAreas = new Set(saved);
+} catch {}
+function saveAreaFilter() {
+  try { localStorage.setItem(areaFilterKey,JSON.stringify([...selectedAreas])); } catch {}
+}
+function renderAreaFilter(names) {
+  const options = $('area-filter-options');
+  const focusedArea = options.contains(document.activeElement) ? document.activeElement.value : null;
+  const activeAreas = new Set(names.filter(name => selectedAreas.has(name)));
+  $('area-filter-summary').textContent = activeAreas.size ? '동·구간 · '+activeAreas.size+'개 선택' : '동·구간 · 전체';
+  const labels = names.map(name => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = name;
+    input.checked = activeAreas.has(name);
+    input.onchange = () => {
+      selectedAreas = activeAreas;
+      if (input.checked) selectedAreas.add(name);
+      else selectedAreas.delete(name);
+      saveAreaFilter();
+      render();
+    };
+    label.append(input,name);
+    return label;
+  });
+  options.replaceChildren(...labels);
+  if (focusedArea !== null) labels.find(label => label.firstChild.value === focusedArea)?.firstChild.focus();
+  return activeAreas;
+}
+function resolveArea(area) {
+  const names = [...new Set(base.groups.map(group => group.area))];
+  if (names.includes(area)) return area;
+  const locationCode = name => name.toUpperCase().replace(/[\s-]+/g,'').replace(/^[AB]존/,'').replace(/^주차장/,'').split('(')[0];
+  const matches = names.filter(name => locationCode(name) === locationCode(area));
+  return matches.length === 1 ? matches[0] : area;
+}
+const floorText = floor => floor < 0 ? 'B'+Math.abs(floor) : floor+'층';
+const constructionRulesKey = 'gongjeong-construction-rules-v1';
+const defaultConstructionRules = {
+  steel:['철근'],
+  formwork:['거푸집','합벽','먹매김','먹메김','형틀','타설','검측','알폼','갱폼'],
+  priority:'steel'
+};
+let constructionRules = defaultConstructionRules;
+try {
+  const saved = JSON.parse(localStorage.getItem(constructionRulesKey));
+  if (saved && ['steel','formwork'].includes(saved.priority) &&
+      ['steel','formwork'].every(key=>Array.isArray(saved[key]) && saved[key].every(word=>typeof word==='string' && /\S/.test(word)))) {
+    constructionRules = saved;
+  }
+} catch {}
+const compactWorkLabel = label => label.replace(/\s+/g,'').toLowerCase();
+function constructionKeyword(label,key) {
+  const compact = compactWorkLabel(label);
+  return constructionRules[key].find(word=>compact.includes(compactWorkLabel(word)));
+}
+function classifyConstructionWork(label) {
+  const kinds = constructionRules.priority==='steel' ? ['steel','formwork'] : ['formwork','steel'];
+  const match = kinds.find(key=>constructionKeyword(label,key));
+  return {steel:'철근',formwork:'형틀/타설'}[match] ?? '기타';
+}
+function constructionTone(kind,label) {
+  if (kind==='철근') return 'steel';
+  if (kind==='기타') return 'other';
+  return /타\s*설/.test(label) ? 'pour' : 'formwork';
+}
+const constructionOverridesKey = 'gongjeong-construction-work-overrides-v1';
+const constructionKinds = ['철근','형틀/타설','기타'];
+let constructionOverrides = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(constructionOverridesKey));
+  if (saved && typeof saved==='object' && !Array.isArray(saved)) constructionOverrides = saved;
+} catch {}
+function constructionWork(area,row,date,label,kind,background,color) {
+  const key = kind==='철근' ? 'steel' : kind==='형틀/타설' ? 'formwork' : null;
+  return {
+    id:JSON.stringify([area,row,date,label]),label,kind,background,color,
+    reason:key ? '키워드 ‘'+constructionKeyword(label,key)+'’ 포함' : '일치하는 키워드 없음'
+  };
+}
+function overrideKey(work) {
+  return JSON.stringify([source.name,work.id]);
+}
+function markWorks(mark) {
+  return mark?.works ?? [];
+}
+function applyConstructionOverrides(group) {
+  if (!Object.keys(constructionOverrides).length) return group.lanes;
+  const movedLanes = new Map();
+  const lanes = group.lanes.map(lane=>{
+    const marks = {};
+    for (const [date,mark] of Object.entries(lane.marks)) {
+      const works = markWorks(mark);
+      const stay = [];
+      for (const work of works) {
+        const kind = constructionOverrides[overrideKey(work)];
+        if (!constructionKinds.includes(kind) || kind===lane.kind) {
+          stay.push(kind===lane.kind ? {...work,reason:'직접 지정'} : work);
+          continue;
+        }
+        const key = JSON.stringify([kind,work.background,work.color]);
+        if (!movedLanes.has(key)) movedLanes.set(key,{kind,marks:{}});
+        const target = movedLanes.get(key).marks;
+        const combined = [...markWorks(target[date]),{...work,kind,reason:'직접 지정'}];
+        target[date] = {...mark,background:work.background,color:work.color,label:[...new Set(combined.map(item=>item.label))].join(' · '),tone:constructionTone(kind,work.label),works:combined};
+      }
+      if (!works.length) marks[date] = mark;
+      else if (stay.length) marks[date] = {...mark,background:stay[0].background,color:stay[0].color,label:[...new Set(stay.map(item=>item.label))].join(' · '),works:stay};
+    }
+    return {...lane,marks};
+  });
+  return [...lanes,...movedLanes.values()];
+}
+function classifySteelByColor(groups) {
+  function colorKey(mark) {
+    if (mark.background) {
+      const color = mark.background.toLowerCase();
+      return /^#([0-9a-f]{2})\1\1$/.test(color) ? null : color;
+    }
+    return mark.background===undefined && Number.isInteger(mark.color) && ![0,1,2,7].includes(mark.color)
+      ? 'fill:'+mark.color : null;
+  }
+  const steelColors = new Set(groups.flatMap(group=>group.lanes.filter(lane=>lane.kind==='철근')
+    .flatMap(lane=>Object.values(lane.marks).filter(mark=>mark.label).map(colorKey).filter(Boolean))));
+  if (!steelColors.size) return;
+  for (const group of groups) {
+    const steelLanes = group.lanes.filter(lane=>lane.kind==='철근');
+    const movedByColor = new Map();
+    for (const lane of group.lanes) {
+      if (lane.kind==='철근' || (lane.kind==='형틀/타설' && constructionRules.priority==='formwork')) continue;
+      for (const [date,mark] of Object.entries(lane.marks)) {
+        const color = colorKey(mark);
+        if (!mark.label || !steelColors.has(color)) continue;
+        const existingLane = steelLanes.find(item=>item.marks[date] && colorKey(item.marks[date])===color);
+        if (!movedByColor.has(color)) movedByColor.set(color,{});
+        const target = existingLane?.marks ?? movedByColor.get(color);
+        const existing = target[date];
+
+        const label = existing ? [...new Set([existing.label,mark.label])].filter(Boolean).join(' · ') : mark.label;
+        const works = [...markWorks(existing),...markWorks(mark).map(work=>({...work,kind:'철근',reason:'철근 작업과 원본 색상 일치'}))];
+        target[date] = {...mark,label,tone:'steel',works};
+        delete lane.marks[date];
+      }
+    }
+    for (const marks of movedByColor.values()) {
+      if (Object.keys(marks).length) group.lanes.push({kind:'철근',marks});
+    }
+  }
+}
+function taskRule(kind,label) {
+  const floor = floorNumber(label);
+  if (kind === '철근' && /(?:벽체|옹벽)\s*철근/.test(label)) return {task:'벽체배관',floor};
+  if (floor === null) return null;
+  if (kind === '형틀/타설' && /옹벽/.test(label) && /거푸집|형틀/.test(label)) {
+    return {task:'바닥 박스 취부',floor:floor === -1 ? 1 : floor+1};
+  }
+  if (kind === '철근' && /바닥|슬라브|슬래브/.test(label) && /철근/.test(label)) return {task:'바닥 배관',floor};
+  return null;
+}
+const rulesKey='gongjeong-custom-rules-v1';
+const newRule={name:'',trigger:'wall',keyword:'',anchor:'end',offset:0,duration:1,level:'same',color:'#bde9db'};
+function ruleColor(value){return /^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():newRule.color;}
+function inkFor(color){
+  const [r,g,b]=color.slice(1).match(/../g).map(hex=>{
+    const v=parseInt(hex,16)/255;
+    return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;
+  });
+  return 0.2126*r+0.7152*g+0.0722*b>0.179?'#000000':'#ffffff';
+}
+let rules=[
+  {...newRule,name:'벽체배관',duration:2},
+  {...newRule,name:'바닥 박스 취부',trigger:'form',offset:boxOffset,level:'next'},
+  {...newRule,name:'바닥 배관',trigger:'slab'}
+];
+
+const savedSharedRulesKey = 'gongjeong-last-shared-rules';
+const pendingSharedRulesKey = 'gongjeong-pending-shared-rules';
+let hasSavedSharedRules = false;
+let pendingSharedRules = null;
+try {
+  const savedRules = JSON.parse(localStorage.getItem(savedSharedRulesKey));
+  if (Array.isArray(savedRules)) {
+    rules = savedRules;
+    hasSavedSharedRules = true;
+  }
+} catch {}
+try {
+  const pending = JSON.parse(localStorage.getItem(pendingSharedRulesKey));
+  if (Array.isArray(pending)) pendingSharedRules = pending;
+} catch {}
+function rememberPendingRules(next) {
+  pendingSharedRules = next;
+  try {
+    if (next === null) localStorage.removeItem(pendingSharedRulesKey);
+    else localStorage.setItem(pendingSharedRulesKey,JSON.stringify(next));
+    return true;
+  } catch { return false; }
+}
+function useSharedRules(next) {
+  rules = next;
+  hasSavedSharedRules = true;
+  try { localStorage.setItem(savedSharedRulesKey,JSON.stringify(next)); } catch {}
+}
+function workdaysBefore(start, offset, duration) {
+  let date = start;
+  const dates = [];
+  let remaining = Math.max(1,offset)-1;
+  while (dates.length < duration) {
+    date = add(date,-1);
+    if (weekday(date) === 0) continue;
+    if (remaining > 0) remaining--;
+    else dates.push(date);
+  }
+  return dates.reverse();
+}
+function ruleKeywords(value) {
+  return value.split(/[,\r\n]+/).map(keyword => keyword.replace(/\s/g,'')).filter(Boolean);
+}
+function placements(run){
+  const workLabel = run.label.replace(/\s/g,'');
+  const result=[];
+  if(!run.dates.length) return result;
+  for(const rule of rules){
+    const matches=rule.trigger==='text'
+      ? ruleKeywords(rule.keyword).some(keyword => workLabel.includes(keyword))
+      : run.trigger===rule.trigger;
+    if(!matches) continue;
+    const last=run.dates.length-1;
+    const at=rule.anchor==='start'?Math.min(last,rule.offset):Math.max(0,last-rule.offset);
+    const dates = rule.anchor === 'before-start'
+      ? workdaysBefore(run.dates[0],rule.offset,rule.duration)
+      : rule.anchor === 'start'
+        ? run.dates.slice(at,at+rule.duration)
+        : run.dates.slice(Math.max(0,at-rule.duration+1),at+1);
+    const floor=run.floor===null || rule.level==='same'?run.floor:(run.floor===-1?1:run.floor+1);
+    result.push({name:rule.name,dates,floor,color:ruleColor(rule.color)});
+  }
+  return result;
+}
+function appendElectrical(group,date,name,floor,manual=false,color=newRule.color) {
+  const label = [floor,name].filter(Boolean).join(' ') + (manual ? ' (수동)' : '');
+  const marks = group.electrical.marks;
+  const mark = marks[date] ?? {label:'',tone:manual ? 'manual' : 'pipe',parts:[]};
+  const fill=manual?'#d2f3ee':ruleColor(color);
+  if (!mark.parts.some(p=>p.label===label && p.fill===fill)){
+    mark.parts.push({label,fill});
+    mark.label=mark.parts.map(p=>p.label).join('\n');
+    mark.color=mark.parts.map(p=>p.fill).join(',');
+  }
+  if (!manual) mark.tone = 'pipe';
+  marks[date] = mark;
+}
+function withOurWork(groups,manual,steelEntries,dates) {
+  const combined = new Map();
+  function getGroup(area) {
+    if (!combined.has(area)) combined.set(area,{area,lanes:[],electrical:{kind:'전기',marks:{}}});
+    return combined.get(area);
+  }
+  for (const source of groups) {
+    const group = getGroup(source.area);
+    if (source.monthly) group.monthly = true;
+    group.lanes.push(...applyConstructionOverrides(source));
+    for (const run of source.runs ?? []) {
+      for (const job of placements(run)) {
+        for (const date of job.dates) appendElectrical(group,date,job.name,job.floor===null?'':floorText(job.floor),false,job.color);
+      }
+    }
+  }
+  for (const job of manual) {
+    const group = getGroup(job.area);
+    for (const date of dates) {
+      if (date >= job.start && date <= job.end && weekday(date)!==0) appendElectrical(group,date,job.kind,job.floor,true);
+    }
+  }
+  for (const entry of steelEntries) {
+    if(entry.start>dates.at(-1) || entry.end<dates[0]) continue;
+    const group=getGroup(entry.area);
+    const marks={};
+    for(const date of dates) if(date>=entry.start && date<=entry.end && weekday(date)!==0) marks[date]={label:'철근',tone:'steel'};
+    group.lanes.push({kind:entry.kind,marks});
+    for(const job of entryJobs(entry)) for(const date of job.dates) appendElectrical(group,date,job.name,'',false,job.color);
+  }
+  for (const group of combined.values()) group.lanes.push(group.electrical);
+  return [...combined.values()];
+}
+function parseSchedule(data) {
+  const value = (col,row) => data[col+row]?.[0] ?? '';
+  const fill = (col,row) => data[col+row]?.[1] ?? 0;
+  const rows = Object.keys(data).map(address => Number(address.match(/\d+$/)[0]));
+  const dateRow = rows.find(row => ['D','E','F','G'].filter(col => Number(value(col,row)) > 30000 && Number(value(col,row)) < 70000).length >= 3);
+  if (!dateRow) throw new Error('날짜 행을 찾을 수 없습니다.');
+  const columns = [];
+  for (let i=4;i<=366;i++) {
+    const col = column(i);
+    const serial = Number(value(col,dateRow));
+    if (serial > 30000 && serial < 70000) columns.push({col,date:excelDate(serial)});
+  }
+  const groups = [];
+  let zone = '', group = null;
+  for (let row=dateRow+1;row<=Math.max(...rows);row++) {
+    if (value('A',row)) zone = String(value('A',row)).trim();
+    if (value('B',row)) {
+      group = {area:[zone,String(value('B',row)).replace(/\s+/g,' ').trim()].filter(Boolean).join(' '),lanes:[],runs:[]};
+      groups.push(group);
+    }
+    const rowKind = String(value('C',row)).trim();
+    if (!group || !['철근','형틀/타설','기타'].includes(rowKind)) continue;
+    const lanes = new Map();
+    let run = null;
+    let runColor = null;
+    for (const {col,date} of columns) {
+      const label = String(value(col,row+1) || value(col,row)).replace(/\s+/g,' ').trim();
+      const color = fill(col,row);
+      const mainCell = data[col+row];
+      const labelCell = data[col+(row+1)];
+      const background = mainCell?.[2] || (label ? labelCell?.[2] : null) ||
+        (mainCell?.length >= 3 || labelCell?.length >= 3 ? null : undefined);
+      const active = ![0,1,2,7].includes(color);
+      const workStart = label && (run?.label!==label || runColor!==color) ? date : run?.start ?? date;
+      if (label || active) {
+        const workLabel = label || (runColor === color && active ? run?.label : '') || '';
+        const kind = workLabel ? classifyConstructionWork(workLabel) : rowKind;
+        const tone = color===4 && kind==='형틀/타설' ? 'pour' : constructionTone(kind,workLabel);
+        if (!lanes.has(kind)) lanes.set(kind,{});
+        const works = workLabel ? [constructionWork(group.area,row,workStart,workLabel,kind,background,color)] : [];
+        lanes.get(kind)[date] = {label:workLabel,tone,color,background,works};
+      }
+      if (label) {
+        const rule = taskRule(classifyConstructionWork(label),label);
+        const types={'벽체배관':'wall','바닥 박스 취부':'form','바닥 배관':'slab'};
+        run = {trigger:types[rule?.task],label,start:workStart,floor:floorNumber(label),dates:[]};
+        runColor = active ? color : null;
+        if (run) group.runs.push(run);
+      } else if (weekday(date) !== 0 && (!active || runColor !== color)) {
+        run = null;
+      }
+      if (run && (label || active) && weekday(date) !== 0) run.dates.push(date);
+    }
+    if (!lanes.size) lanes.set(rowKind,{});
+    for (const [kind,marks] of lanes) group.lanes.push({kind,marks});
+  }
+  if (!groups.some(group => group.lanes.length)) throw new Error('위치와 공종 열을 찾을 수 없습니다.');
+  for (const group of groups) group.lanes.sort((a,b) => ['철근','형틀/타설','기타','벽체배관'].indexOf(a.kind)-['철근','형틀/타설','기타','벽체배관'].indexOf(b.kind));
+  classifySteelByColor(groups);
+  return {groups,first:columns[0].date,last:columns.at(-1).date};
+}
+let base = source.cells ? parseSchedule(source.cells) : {groups:[],first:defaultScheduleStart(),last:add(defaultScheduleStart(),20)};
+const $ = id => document.getElementById(id);
+const form = $('entry');
+const field = name => form.elements.namedItem(name);
+const view = $('view');
+view.value = defaultScheduleStart();
+let editing = null;
+function cell(row, value, className = '', tag = 'td') {
+  const item = document.createElement(tag);
+  item.className = className;
+  item.textContent = value;
+  row.append(item);
+  return item;
+}
+function header(table, labels) {
+  table.replaceChildren();
+  const row = table.createTHead().insertRow();
+  labels.forEach(label => cell(row, label, '', 'th'));
+  return table.createTBody();
+}
+function sizeScheduleColumns(table, dateCount) {
+  table.style.setProperty('--date-count',dateCount);
+  const columns = document.createElement('colgroup');
+  for (const [name,span] of [['area',1],['trade',1],['date',dateCount]]) {
+    if (!span) continue;
+    const column = document.createElement('col');
+    column.className = name + '-column';
+    column.span = span;
+    columns.append(column);
+  }
+  table.prepend(columns);
+}
+function scheduleHeader(table, dates, today) {
+  const body = header(table,['동·구간','공정']);
+  sizeScheduleColumns(table, dates.length);
+  const weekRow = table.tHead.rows[0];
+  for (const heading of weekRow.cells) heading.rowSpan = 4;
+  const currentWeek = add(today,-((weekday(today)+6)%7));
+  const previousWeek = add(currentWeek,-7);
+  const nextWeek = add(previousWeek,14);
+  const followingWeek = add(previousWeek,21);
+  let weekLabel, weekHeading;
+  for (const date of dates) {
+    const label = date < previousWeek || date >= followingWeek ? ''
+      : date < currentWeek ? '전주' : date < nextWeek ? '금주' : '차주';
+    if (label === weekLabel) {
+      weekHeading.colSpan++;
+    } else {
+      weekLabel = label;
+      weekHeading = cell(weekRow,label,'','th');
+    }
+  }
+  const monthRow = table.tHead.insertRow();
+  const dayRow = table.tHead.insertRow();
+  const weekdayRow = table.tHead.insertRow();
+  let month, monthHeading;
+  for (const date of dates) {
+    const yearMonth = date.slice(0,7);
+    if (month !== yearMonth) {
+      month = yearMonth;
+      monthHeading = cell(monthRow,Number(date.slice(5,7))+'월','','th');
+    } else {
+      monthHeading.colSpan++;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'date-open';
+    const isToday = date===today;
+    button.textContent = Number(date.slice(8))+'일'+(isToday ? ' · 오늘' : '');
+    button.title = date+(isToday ? ' 오늘' : '')+' 수동 일정 등록';
+    button.setAttribute('aria-label',button.title);
+    if (isToday) button.setAttribute('aria-current','date');
+    button.onclick = () => openDateEntry(date,'');
+    cell(dayRow,'',isToday ? 'schedule-today-heading' : '','th').append(button);
+    cell(weekdayRow,'일월화수목금토'[weekday(date)],weekdayStyle(date)+(isToday ? ' schedule-today-heading' : ''),'th');
+  }
+  return [body,Array.from(dayRow.cells)];
+}
+function action(section, title, run) {
+  const button = document.createElement('button');
+  button.textContent = title;
+  button.onclick = run;
+  section.append(button, ' ');
+}
+function scheduleLanes(group) {
+  const lanes = new Map(['철근','형틀/타설','기타','전기'].map(kind => [kind,{kind,marks:{}}]));
+  for (const lane of group.lanes) {
+    const target = lanes.get(lane.kind) ?? lanes.get('철근');
+    for (const [date,mark] of Object.entries(lane.marks)) {
+      const previous = target.marks[date];
+      target.marks[date] = previous
+        ? {...previous, label: [previous.label,mark.label].filter(Boolean).join(' · '),
+            stacked: [...(previous.stacked ?? [previous]),mark],works:[...markWorks(previous),...markWorks(mark)]}
+        : mark;
+    }
+  }
+  return [...lanes.values()];
+}
+function paintGroup(schedule, group, dates, todayIndex) {
+  const lanes = scheduleLanes(group);
+  lanes.forEach((lane,index) => {
+    const row = schedule.insertRow();
+    if (index === 0) {
+      row.className = 'group-start';
+      const areaCell = cell(row,group.area,'group-area');
+      areaCell.rowSpan = lanes.length;
+      areaCell.title = group.area;
+    }
+    cell(row,lane.kind,'schedule-trade');
+    let previousMark, previousCell;
+    for (const [dateIndex,date] of dates.entries()) {
+      const mark = lane.marks[date];
+      if (mark && previousMark && !mark.stacked && !previousMark.stacked && previousMark.label === mark.label &&
+          previousMark.tone === mark.tone && previousMark.color === mark.color &&
+          previousMark.background === mark.background &&
+          markWorks(previousMark).map(work=>work.id).join() === markWorks(mark).map(work=>work.id).join()) {
+        previousCell.colSpan += 1;
+        continue;
+      }
+      const tone = mark?.tone ?? (weekday(date) === 0 ? 'sun' : '');
+      const item = cell(row,'', 'source-day '+tone);
+      applySourceColor(item, mark?.background);
+      if (mark?.parts?.length === 1) applySourceColor(item,mark.parts[0].fill);
+      if (mark?.label) {
+        const label = document.createElement('div');
+        label.className = 'schedule-label';
+        const parts = mark.stacked ?? (mark.parts?.length>1 ? mark.parts : null);
+        if (parts) label.classList.add('has-parts');
+        for (const part of parts ?? [mark]) {
+          const segment = document.createElement('span');
+          if (parts) {
+            const text = document.createElement('span');
+            text.textContent = part.label;
+            segment.append(text);
+            segment.className = part.tone ?? '';
+            applySourceColor(segment,part.fill ?? part.background);
+          } else {
+            segment.textContent = part.label;
+          }
+          label.append(segment);
+        }
+        item.append(label);
+      }
+      item.dataset.dateIndex=dateIndex;
+      item.dataset.area=group.area;
+      const works = markWorks(mark);
+      if (works.length) {
+        item.dataset.constructionWork = '';
+        item.constructionWorks = works;
+        item.tabIndex = 0;
+        item.title = works.map(work=>work.label+' — '+work.kind+' · '+work.reason).join('\n');
+        item.onkeydown = event => {
+          if (!['Enter',' '].includes(event.key)) return;
+          event.preventDefault();
+          openConstructionWork(dates[dateIndex],group.area,works);
+        };
+      } else if (mark?.label) item.title = mark.label;
+      previousMark = mark;
+      previousCell = item;
+    }
+    for (const item of row.cells) {
+      if (item.dataset.dateIndex === undefined) continue;
+      const dateIndex = Number(item.dataset.dateIndex);
+      const todayOffset = todayIndex-dateIndex;
+      if (todayOffset>=0 && todayOffset<item.colSpan) {
+        item.classList.add(lane.marks[dates[todayIndex]] ? 'schedule-today-work' : 'schedule-today-blank');
+        item.style.setProperty('--today-offset',todayOffset);
+      }
+    }
+    fitScheduleLabels(row,lane.marks,dates);
+  });
+}
+function fitScheduleLabels(row,marks,dates) {
+  const occupied = dates.map(date=>Boolean(marks[date]));
+  const jobs = Array.from(row.cells).flatMap(item=>{
+    const label = item.firstElementChild;
+    if (!label?.classList.contains('schedule-label') || label.classList.contains('has-parts')) return [];
+    const text = label.firstElementChild;
+    const overflow = text.scrollWidth-text.clientWidth;
+    if (overflow<=0 || !item.clientWidth) return [];
+    return [{label,start:Number(item.dataset.dateIndex),span:item.colSpan,needed:Math.ceil(overflow/(item.clientWidth/item.colSpan))}];
+  });
+  for (const {label,start,span,needed} of jobs) {
+    let left = start;
+    let right = start+span;
+    let used = 0;
+    while (used<needed) {
+      const before = left>0 && !occupied[left-1];
+      const after = right<occupied.length && !occupied[right];
+      if (!before && !after) break;
+      if (after && (!before || right-start-span<=start-left)) occupied[right++] = true;
+      else occupied[--left] = true;
+      used++;
+    }
+    if (used) {
+      label.style.setProperty('--label-columns',right-left);
+      label.style.setProperty('--label-left',start-left);
+      label.classList.add('is-extended');
+    }
+    if (used<needed) label.classList.add('is-wrapped');
+  }
+}
+const palette=[
+  ['기본 빨강','#ff0000'],['기본 주황','#ffa500'],['기본 노랑','#ffff00'],
+  ['기본 초록','#00ff00'],['기본 파랑','#0000ff'],['기본 남색','#000080'],['기본 보라','#800080'],
+  ['연한 분홍','#fce4ec'],['분홍','#f1b6cd'],['진분홍','#db6797'],['자주','#97396e'],
+  ['연한 빨강','#f8d8d3'],['다홍','#ee796d'],['빨강','#bf4545'],['진한 빨강','#812b32'],
+  ['연한 주황','#fce3c6'],['주황','#f2a455'],['진한 주황','#d17b29'],['적갈색','#984620'],
+  ['연한 노랑','#fff3bd'],['노랑','#f7dd73'],['금색','#dfbe40'],['황갈색','#8f6b1d'],
+  ['연한 연두','#e8f2cb'],['연두','#cde9a5'],['풀색','#8db64b'],['올리브','#5c772c'],
+  ['연한 민트','#def4e9'],['민트','#bde9db'],['초록','#21845b'],['진초록','#155747'],
+  ['연한 청록','#d4f0f0'],['밝은 청록','#78c7c4'],['청록','#187e85'],['진한 청록','#17545e'],
+  ['연한 하늘','#e4f1fd'],['하늘','#b7e1fa'],['파랑','#4787cf'],['남색','#244668'],
+  ['연한 보라','#f1eafa'],['연보라','#e1cef2'],['보라','#a58acc'],['진보라','#65458d'],
+  ['연한 베이지','#f7eddf'],['베이지','#e6d1ac'],['연한 갈색','#bc9879'],['갈색','#91694c'],
+  ['흰색','#ffffff'],['연한 회색','#e6ebee'],['회색','#b8c2c9'],['진회색','#4a5560']
+];
+function showPalette(card,storedColor){
+  const value=card.querySelector('[data-field="color"]'),grid=card.querySelector('.swatch-grid');
+  value.value=ruleColor(storedColor);
+  const choices=palette.some(([,color])=>color===value.value)?palette:[...palette,['기존 색상',value.value]];
+  function select(color){
+    value.value=color;
+    for(const button of grid.children){
+      const active=button.dataset.color===color;
+      button.setAttribute('aria-pressed',String(active));
+      button.textContent=active?'✓':'';
+    }
+  }
+  for(const [name,color] of choices){
+    const button=document.createElement('button');
+    button.type='button';
+    button.title=name;
+    button.setAttribute('aria-label',name);
+    button.dataset.color=color;
+    button.style.backgroundColor=color;
+    button.style.color=inkFor(color);
+    button.onclick=()=>select(color);
+    grid.append(button);
+  }
+  select(value.value);
+}
+function applySourceColor(element, background) {
+  if (background === undefined) return;
+  element.style.backgroundColor = background || 'transparent';
+  element.style.color = background ? inkFor(background) : '#172b34';
+}
+function renderBuildingIndex(groups, dates) {
+  const index = $('building-color-index');
+  index.replaceChildren();
+  const categories = new Map([
+    ['steel','철근'], ['formwork','형틀·검측'], ['pour','타설'], ['other','기타']
+  ]);
+  const colors = new Map(Array.from(categories.keys(), tone => [tone, new Map()]));
+  for (const group of groups) {
+    for (const lane of group.lanes) {
+      for (const date of dates) {
+        const mark = lane.marks[date];
+        const entries = colors.get(mark?.tone);
+        if (!entries) continue;
+        const label = mark.tone === 'other' && !group.monthly ? mark.label?.trim() : categories.get(mark.tone);
+        if (!entries.has(mark.background)) entries.set(mark.background,new Set());
+        if (label) entries.get(mark.background).add(label);
+      }
+    }
+  }
+  for (const [tone, label] of categories) {
+    for (const [background,labels] of colors.get(tone)) {
+      const chip = document.createElement('span');
+      chip.className = 'chip ' + tone;
+      chip.textContent = labels.size ? [...labels].join(' · ') : label;
+      applySourceColor(chip, background);
+      index.append(chip);
+    }
+  }
+  const sunday = document.createElement('span');
+  sunday.className = 'chip sun';
+  sunday.textContent = '일요일 휴무';
+  index.append(sunday);
+}
+function renderRuleIndex(){
+  const index=$('rule-color-index');
+  index.replaceChildren();
+  if(!rules.length) return;
+  const title=document.createElement('strong');
+  title.textContent='전기 공정 색인표';
+  index.append(title);
+  const seen=new Set();
+  for(const rule of rules){
+    const color=ruleColor(rule.color),key=JSON.stringify([rule.name,color]);
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const chip=document.createElement('span');
+    chip.className='chip';chip.textContent=rule.name;
+    chip.style.backgroundColor=color;chip.style.color=inkFor(color);
+    index.append(chip);
+  }
+}
+let schedulePeriod = $('period').value;
+function periodEnd(first, period, customEnd) {
+  if (period === 'custom') return customEnd;
+  if (!period.endsWith('m')) return add(first,Number(period)-1);
+  const next = new Date(first+'T00:00:00Z');
+  const day = next.getUTCDate();
+  next.setUTCDate(1);
+  next.setUTCMonth(next.getUTCMonth()+Number(period[0]));
+  const lastDay = new Date(next.getTime());
+  lastDay.setUTCMonth(lastDay.getUTCMonth()+1,0);
+  next.setUTCDate(Math.min(day,lastDay.getUTCDate()));
+  return add(iso(next.getTime()),-1);
+}
+function completeScheduleRange(sourceGroups, steelEntries, manualJobs) {
+  let first = base.first;
+  let last = base.last;
+  function include(start, end) {
+    if (start && (!first || start < first)) first = start;
+    if (end && (!last || end > last)) last = end;
+  }
+  for (const group of sourceGroups) {
+    for (const run of group.runs ?? []) {
+      for (const job of placements(run)) include(job.dates[0],job.dates.at(-1));
+    }
+  }
+  for (const entry of steelEntries) {
+    include(entry.start,entry.end);
+    for (const job of entryJobs(entry)) include(job.dates[0],job.dates.at(-1));
+  }
+  for (const job of manualJobs) include(job.start,job.end);
+  return {first,last};
+}
+function render() {
+  renderRuleIndex();
+  const areaNames = [...new Set([...base.groups,...entries,...manualEntries].map(item => item.area))];
+  const activeAreas = renderAreaFilter(areaNames);
+  const inScope = item => !activeAreas.size || activeAreas.has(item.area);
+  const sourceGroups = base.groups.filter(inScope);
+  const all = schedulePeriod === 'all';
+  const sorted = [...entries].sort((a,b) => a.start.localeCompare(b.start) || a.area.localeCompare(b.area,'ko'));
+  const scopedSteel = sorted.filter(inScope);
+  const scopedManual = manualEntries.filter(inScope);
+  const range = all ? completeScheduleRange(sourceGroups,scopedSteel,scopedManual) : null;
+  const first = range?.first ?? view.value;
+  $('prev').hidden = all;
+  $('next').hidden = all;
+  view.closest('label').hidden = all;
+  const today = localScheduleDate();
+  const custom = schedulePeriod === 'custom';
+  const endField = $('custom-end');
+  $('custom-end-field').hidden = !custom;
+  if (custom) {
+    endField.min = first;
+    endField.max = add(first,729);
+    if (!endField.value || endField.value < first) endField.value = first;
+    if (endField.value > endField.max) endField.value = endField.max;
+  }
+  const last = all ? (range.last ?? first) : periodEnd(first,schedulePeriod,endField.value);
+  const count = Math.round((Date.parse(last) - Date.parse(first))/dayMs)+1;
+  const dates = Array.from({length:Math.min(count,730)}, (_, i) => add(first, i));
+  const periodLabel = all ? '전체 기간' : $('period').selectedOptions[0].textContent;
+  $('schedule-title').textContent = periodLabel + ' 공정표';
+  $('source-name').textContent = source.name;
+  $('source-name').title = source.name;
+  const [schedule,dateHeaders] = scheduleHeader($('schedule'),dates,today);
+  schedule.onclick=event=>{
+    const td=event.target.closest('td[data-date-index]');
+    if(!td) return;
+    let index=Number(td.dataset.dateIndex);
+    const endIndex=index+td.colSpan;
+    for(let i=index+1;i<endIndex;i++){
+      if(event.clientX>=dateHeaders[i].getBoundingClientRect().left) index=i;
+      else break;
+    }
+    if (td.constructionWorks) openConstructionWork(dates[index],td.dataset.area,td.constructionWorks);
+    else openDateEntry(dates[index],td.dataset.area);
+  };
+  const list = header($('list'), ['동·구간','기준 공정','철근 시작','철근 종료','자동 배치 결과','관리']);
+  const groups = withOurWork(sourceGroups,scopedManual,scopedSteel,dates);
+  renderBuildingIndex(groups, dates);
+  for (const group of groups) paintGroup(schedule,group,dates,dates.indexOf(today));
+  for (const entry of sorted) {
+    const jobs = entryJobs(entry);
+    const detail = list.insertRow();
+    [entry.area,entry.kind,entry.start,entry.end,jobs.map(job=>job.name+' '+job.dates.map(short).join(' · ')).join(' / ') || '배치 없음'].forEach(value => cell(detail,value));
+    const actions = cell(detail,'','actions');
+    action(actions,'수정',() => edit(entry));
+    action(actions,'삭제',() => {
+      if (!confirm(entry.area + ' ' + entry.kind + ' 공정을 삭제할까요?')) return;
+      entries = entries.filter(item => item.id !== entry.id);
+      if (editing === entry.id) reset();
+      save('공정을 삭제했습니다.');
+    });
+  }
+  if (!groups.length) cell(schedule.insertRow(),'이 기간에 표시할 공정이 없습니다.').colSpan = dates.length+2;
+  if (!entries.length) cell(list.insertRow(),'수동 등록한 공정이 없습니다.').colSpan = 6;
+  renderManual(areaNames,inScope);
+}
+function reset() {
+  editing = null;
+  form.reset();
+  $('form-title').textContent = '철근 공정 수동 등록';
+  $('submit').textContent = '공정 추가';
+  $('cancel').hidden = true;
+}
+function edit(entry) {
+  editing = entry.id;
+  for (const name of ['area','kind','start','end']) field(name).value = entry[name];
+  $('form-title').textContent = '철근 공정 수정';
+  $('submit').textContent = '변경 저장';
+  $('cancel').hidden = false;
+  field('area').focus();
+}
+const shared = new Map();
+const githubBuild = document.documentElement.hasAttribute('data-github');
+let firebaseSchedule;
+let firebaseRole;
+async function readShared(name) {
+  if (firebaseSchedule) {
+    const record = await firebaseSchedule.read(name);
+    shared.set(name,record);
+    return record.value;
+  }
+  const response = await fetch('/api/schedule/'+name);
+  if (!response.ok) throw new Error('공유 공정표에 연결할 수 없습니다.');
+  const value = await response.json();
+  shared.set(name,{value,version:response.headers.get('X-Schedule-Version')});
+  return value;
+}
+async function writeShared(name,value) {
+  const record = shared.get(name);
+  if (!record) throw new Error('새로고침한 뒤 다시 시도하세요.');
+  if (firebaseSchedule) {
+    if (!['admin','editor'].includes(firebaseRole)) throw new Error('수정 권한이 필요합니다.');
+    shared.set(name,await firebaseSchedule.write(name,value,record.version));
+    return;
+  }
+  const response = await fetch('/api/schedule/'+name,{
+    method:'PUT',
+    headers:{'Content-Type':'application/json','X-Schedule-Version':record.version},
+    body:JSON.stringify(value)
+  });
+  if (response.status === 409) throw new Error('다른 사람이 먼저 변경했습니다. 공유 공정표를 새로고침한 뒤 다시 입력하세요.');
+  if (!response.ok) throw new Error('공유 공정표에 저장할 수 없습니다.');
+  shared.set(name,{value:structuredClone(value),version:response.headers.get('X-Schedule-Version')});
+}
+const workspace = document.querySelector('main');
+async function save(message) {
+  workspace.inert = true;
+  try { await writeShared('steel',entries); }
+  catch (error) {
+    entries = structuredClone(shared.get('steel')?.value ?? []);
+    message = error.message;
+  } finally { workspace.inert = false; }
+  $('status').textContent = message;
+  $('shared-status').textContent = message;
+  render();
+  return message === '철근 공정과 자동 배치 규칙을 반영했습니다.';
+}
+form.onsubmit = async event => {
+  event.preventDefault();
+  const {area,kind,start,end} = Object.fromEntries(new FormData(form));
+  if (!area.trim() || end < start) {
+    $('status').textContent = '동·구간을 입력하고 종료일을 시작일 이후로 지정해 주세요.';
+    return;
+  }
+  const entry = {id:editing ?? String(Date.now()),area:area.trim(),kind,start,end};
+  entries = editing ? entries.map(item => item.id === editing ? entry : item) : [...entries,entry];
+  if (schedulePeriod !== 'all' &&
+      (start > periodEnd(view.value,schedulePeriod,$('custom-end').value) || end < view.value)) view.value = start;
+  reset();
+  if (await save('철근 공정과 자동 배치 규칙을 반영했습니다.')) $('date-entry').close();
+};
+$('cancel').onclick = reset;
+view.onchange = () => { if (!view.value) view.value = defaultScheduleStart(); render(); };
+function shiftSchedule(days) {
+  const endField = $('custom-end');
+  if (schedulePeriod === 'custom') endField.value = add(endField.value,days);
+  view.value = add(view.value,days);
+  render();
+}
+$('prev').onclick = () => shiftSchedule(-7);
+$('next').onclick = () => shiftSchedule(7);
+$('custom-end').onchange = render;
+$('period').onchange = event => {
+  const value = event.target.value;
+  if (value === 'custom' && !$('custom-end').value) {
+    $('custom-end').value = schedulePeriod === 'all' ? periodEnd(view.value,'21','') : periodEnd(view.value,schedulePeriod,'');
+  }
+  schedulePeriod = value;
+  render();
+};
+$('area-filter-reset').onclick = () => {
+  selectedAreas.clear();
+  saveAreaFilter();
+  render();
+};
+const manualForm = $('manual-entry');
+const manualField = name => manualForm.elements.namedItem(name);
+let manualEditing = null;
+function resetManual() {
+  manualForm.reset();
+  manualEditing = null;
+  $('manual-title').textContent = '전기 공정 수동 등록';
+  $('manual-submit').textContent = '일정 추가';
+  $('manual-cancel').hidden = true;
+}
+async function saveManual(message) {
+  workspace.inert = true;
+  try { await writeShared('electrical',manualEntries); }
+  catch (error) {
+    manualEntries = structuredClone(shared.get('electrical')?.value ?? []);
+    $('manual-status').textContent = error.message;
+    $('shared-status').textContent = error.message;
+    render();
+    return false;
+  } finally { workspace.inert = false; }
+  $('manual-status').textContent = message;
+  $('shared-status').textContent = message;
+  render();
+  return true;
+}
+function renderManual(names,inScope) {
+  const options = $('manual-areas');
+  options.replaceChildren(...names.map(name => {
+    const option = document.createElement('option');
+    option.value = name;
+    return option;
+  }));
+  const list = header($('manual-list'),['동·구간','층','작업명','시작일','종료일','관리']);
+  for (const job of [...manualEntries].sort((a,b) => a.start.localeCompare(b.start))) {
+    const row = list.insertRow();
+    [job.area + (!inScope(job) ? ' (현재 공정표에서 숨김)' : ''),job.floor,job.kind,job.start,job.end].forEach(value => cell(row,value));
+    const controls = cell(row,'','actions');
+    action(controls,'수정',() => {
+      manualEditing = job.id;
+      for (const name of ['area','floor','kind','start','end']) manualField(name).value = job[name];
+      $('manual-title').textContent = '전기 공정 수동 일정 수정';
+      $('manual-submit').textContent = '변경 저장';
+      $('manual-cancel').hidden = false;
+      manualField('area').focus();
+    });
+    action(controls,'삭제',() => {
+      if (!confirm(job.area+' '+job.kind+' 일정을 삭제할까요?')) return;
+      manualEntries = manualEntries.filter(item => item.id !== job.id);
+      if (manualEditing === job.id) resetManual();
+      saveManual('수동 일정을 삭제했습니다.');
+    });
+  }
+  if (!manualEntries.length) cell(list.insertRow(),'수동 등록한 전기 공정이 없습니다.').colSpan = 6;
+}
+manualForm.onsubmit = async event => {
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData(manualForm));
+  const areaInput = fields.area.trim().replace(/\s+/g,' ');
+  const area = resolveArea(areaInput);
+  const kind = fields.kind.trim();
+  const start = fields.start;
+  const end = fields.end || start;
+  if (!area || !kind || !start || end < start || (start === end && weekday(start) === 0)) {
+    $('manual-status').textContent = '동·구간, 작업명과 작업일을 확인해 주세요. 일요일만 있는 일정은 등록할 수 없습니다.';
+    return;
+  }
+  const job = {id:manualEditing ?? String(Date.now()),area,floor:fields.floor.trim(),kind,start,end};
+  manualEntries = manualEditing ? manualEntries.map(item => item.id === manualEditing ? job : item) : [...manualEntries,job];
+  if (schedulePeriod !== 'all' &&
+      (start > periodEnd(view.value,schedulePeriod,$('custom-end').value) || end < view.value)) view.value = start;
+  const updating = Boolean(manualEditing);
+  resetManual();
+  togglePlanner(true);
+  if (!await saveManual(updating ? '수동 일정을 수정했습니다.' : '수동 일정을 추가했습니다.')) return;
+  if(!$('manual-status').textContent.includes('기록할 수 없어')) $('date-entry').close();
+};
+$('manual-cancel').onclick = resetManual;
+function selectEntryType(){
+  const steel=$('date-entry-type').value==='steel';
+  $('electric-entry-panel').hidden=steel;
+  $('steel-entry-panel').hidden=!steel;
+  $('steel-entry-list').hidden=!steel;
+}
+const constructionWorkDialog = $('construction-work');
+const constructionWorkForm = $('construction-work-form');
+function openConstructionWork(date,area,works) {
+  const choices = new Map();
+  $('construction-work-location').textContent = area+' · '+date;
+  $('construction-work-status').textContent = '';
+  const rows = works.filter((work,index)=>works.findIndex(item=>item.id===work.id)===index).map(work=>{
+    const label = document.createElement('label');
+    const name = document.createElement('strong');
+    name.textContent = work.label;
+    const reason = document.createElement('span');
+    reason.className = 'note muted';
+    reason.textContent = work.kind+' · '+work.reason;
+    const select = document.createElement('select');
+    for (const kind of ['',...constructionKinds]) {
+      const option = document.createElement('option');
+      option.value = kind;
+      option.textContent = kind || '자동 분류 사용';
+      select.append(option);
+    }
+    const key = overrideKey(work);
+    select.value = constructionOverrides[key] ?? '';
+    choices.set(key,select);
+    label.append(name,reason,select);
+    return label;
+  });
+  $('construction-work-list').replaceChildren(...rows);
+  $('construction-work-register').onclick = () => {
+    constructionWorkDialog.close();
+    openDateEntry(date,area);
+  };
+  constructionWorkForm.onsubmit = event => {
+    event.preventDefault();
+    const next = {...constructionOverrides};
+    for (const [key,select] of choices) {
+      if (select.value) next[key] = select.value;
+      else delete next[key];
+    }
+    try {
+      localStorage.setItem(constructionOverridesKey,JSON.stringify(next));
+    } catch {
+      $('construction-work-status').textContent = '이 브라우저에 변경 사항을 저장하지 못했습니다.';
+      return;
+    }
+    constructionOverrides = next;
+    constructionWorkDialog.close();
+    render();
+  };
+  constructionWorkDialog.showModal();
+}
+$('construction-work-close').onclick = () => constructionWorkDialog.close();
+function openDateEntry(date,area){
+  reset();
+  resetManual();
+  for(const get of [field,manualField]){
+    get('area').value=area;
+    get('start').value=date;
+    get('end').value=date;
+  }
+  $('status').textContent='';
+  $('manual-status').textContent='';
+  $('date-entry-type').value='electric';
+  selectEntryType();
+  $('date-entry').showModal();
+  manualField(area?'kind':'area').focus();
+}
+$('close-date-entry').onclick=()=>$('date-entry').close();
+$('date-entry-type').onchange=selectEntryType;
+function addRuleCard(rule){
+  const card=$('rule-template').content.firstElementChild.cloneNode(true);
+  for(const input of card.querySelectorAll('[data-field]')) input.value=input.type==='color'?ruleColor(rule.color):rule[input.dataset.field];
+  showPalette(card,rule.color);
+  const trigger=card.querySelector('[data-field="trigger"]'),keyword=card.querySelector('[data-field="keyword"]');
+  function updateKeyword(){
+    keyword.parentElement.hidden=trigger.value!=='text';
+    keyword.required=trigger.value==='text';
+  }
+  trigger.onchange=updateKeyword;
+  updateKeyword();
+  const anchor=card.querySelector('[data-field="anchor"]');
+  const offset=card.querySelector('[data-field="offset"]');
+  function updateOffset(){
+    const before = anchor.value === 'before-start';
+    offset.min = before ? '1' : '0';
+    if (before && offset.value === '0') offset.value = '1';
+  }
+  anchor.onchange=updateOffset;
+  updateOffset();
+  card.querySelector('.remove-rule').onclick=()=>card.remove();
+  $('rule-list').append(card);
+  return card;
+}
+$('add-rule').onclick=()=>addRuleCard(newRule).querySelector('input').focus();
+const constructionForm = $('construction-settings-form');
+const constructionDialog = $('construction-settings');
+const constructionStatus = $('construction-settings-status');
+function showConstructionRules(rules) {
+  for (const key of ['steel','formwork']) constructionForm.elements.namedItem(key).value = rules[key].join(', ');
+  constructionForm.elements.namedItem('priority').value = rules.priority;
+  constructionStatus.textContent = '';
+}
+$('open-construction-settings').onclick = () => {
+  showConstructionRules(constructionRules);
+  constructionDialog.showModal();
+};
+$('reset-construction-settings').onclick = () => showConstructionRules(defaultConstructionRules);
+$('cancel-construction-settings').onclick = () => constructionDialog.close();
+constructionForm.onsubmit = event => {
+  event.preventDefault();
+  const words = key => [...new Set(constructionForm.elements.namedItem(key).value.split(/[,\n]+/).map(word=>word.trim()).filter(Boolean))];
+  const next = {steel:words('steel'),formwork:words('formwork'),priority:constructionForm.elements.namedItem('priority').value};
+  const previous = constructionRules;
+  constructionRules = next;
+  let updatedBase = base;
+  try {
+    if (source.monthlySheet) updatedBase = parseMonthlySchedule(source.monthlySheet,source.name);
+    else if (source.cells) updatedBase = parseSchedule(source.cells);
+    localStorage.setItem(constructionRulesKey,JSON.stringify(next));
+  } catch {
+    constructionRules = previous;
+    constructionStatus.textContent = '분류 설정을 저장하지 못했습니다. 다시 시도해 주세요.';
+    return;
+  }
+  base = updatedBase;
+  constructionDialog.close();
+  render();
+};
+$('open-auto-settings').onclick = () => {
+  $('rule-list').replaceChildren();
+  (pendingSharedRules ?? rules).forEach(addRuleCard);
+  $('auto-settings').showModal();
+};
+$('cancel-auto-settings').onclick = () => $('auto-settings').close();
+$('auto-settings-form').onsubmit = async event => {
+  event.preventDefault();
+  const next=[];
+  for(const card of $('rule-list').children){
+    const rule={};
+    for(const input of card.querySelectorAll('[data-field]')){
+      if(input.required && !input.value.trim()){input.focus();return;}
+      rule[input.dataset.field]=input.type==='number'?input.valueAsNumber:input.value.trim();
+    }
+    if (rule.trigger === 'text' && !ruleKeywords(rule.keyword).length) {
+      alert('원본 작업명에 포함될 키워드를 하나 이상 입력하세요.');
+      card.querySelector('[data-field="keyword"]').focus();
+      return;
+    }
+    next.push(rule);
+  }
+  const savedOnDevice = rememberPendingRules(next);
+  const submitRules = event.currentTarget.querySelector('button[type="submit"]');
+  submitRules.disabled = true;
+  workspace.inert = true;
+  try { await writeShared('rules',next); }
+  catch (error) {
+    $('shared-status').textContent = savedOnDevice
+      ? '자동 설정을 이 브라우저에 임시 저장했습니다. 설정을 다시 열어 공유 저장을 재시도할 수 있습니다.'
+      : '자동 설정을 저장하지 못했습니다.';
+    alert(error.message + (savedOnDevice ? ' 입력한 설정은 이 브라우저에 보관했습니다.' : ' 입력 내용을 유지하려면 이 창을 열어 두세요.'));
+    return;
+  } finally {
+    submitRules.disabled = false;
+    workspace.inert = false;
+  }
+  useSharedRules(next);
+  rememberPendingRules(null);
+  $('shared-status').textContent = '자동 공정 설정을 공유 저장했습니다.';
+  $('auto-settings').close();
+  render();
+};
+async function xlsxParts(file) {
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const data = new DataView(buffer);
+  const u16 = offset => data.getUint16(offset,true);
+  const u32 = offset => data.getUint32(offset,true);
+  const utf8 = new TextDecoder();
+  let footer = bytes.length-22;
+  const floor = Math.max(0,footer-65535);
+  while (footer >= floor && u32(footer) !== 0x06054b50) footer--;
+  if (footer < floor) throw new Error('유효한 .xlsx 파일을 선택해 주세요.');
+  const entries = new Map();
+  let at = u32(footer+16);
+  for (let i=0;i<u16(footer+10);i++) {
+    if (u32(at) !== 0x02014b50) throw new Error('엑셀 파일 구조를 읽을 수 없습니다.');
+    const nameLength = u16(at+28);
+    const name = utf8.decode(bytes.subarray(at+46,at+46+nameLength));
+    entries.set(name,{method:u16(at+10),length:u32(at+20),size:u32(at+24),offset:u32(at+42)});
+    at += 46+nameLength+u16(at+30)+u16(at+32);
+  }
+  return async name => {
+    const entry = entries.get(name);
+    if (!entry) return null;
+    if (entry.size > 30_000_000) throw new Error('엑셀 데이터가 너무 큽니다.');
+    const {offset,method,length} = entry;
+    if (u32(offset) !== 0x04034b50) throw new Error('압축 항목을 읽을 수 없습니다.');
+    const start = offset+30+u16(offset+26)+u16(offset+28);
+    const blob = new Blob([bytes.subarray(start,start+length)]);
+    if (![0,8].includes(method)) throw new Error('지원하지 않는 엑셀 압축 방식입니다.');
+    const xml = method === 0 ? await blob.text() : await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    const doc = new DOMParser().parseFromString(xml,'application/xml');
+    if (doc.querySelector('parsererror')) throw new Error('엑셀 데이터를 읽을 수 없습니다.');
+    return doc;
+  };
+}
+function nodes(doc,name) {
+  return Array.from(doc?.getElementsByTagNameNS('*',name) ?? []);
+}
+function addressParts(address) {
+  const match = /^([A-Z]+)(\d+)$/.exec(address);
+  if (!match) return [0,0];
+  return [[...match[1]].reduce((n,ch) => n*26+ch.charCodeAt(0)-64,0),Number(match[2])];
+}
+function numberLabel(raw,format) {
+  const n = Number(raw);
+  if (raw == null || !Number.isFinite(n)) return raw ?? '';
+  if (n >= 30000 && n < 70000 && /[dy]|\bm{1,4}\b/i.test(format)) {
+    const date = excelDate(n);
+    if (/y/i.test(format)) return date.replaceAll('-','.');
+    if (/m/i.test(format) && /d/i.test(format)) return short(date);
+    if (/d/i.test(format)) return String(Number(date.slice(8,10)));
+  }
+  if (/%/.test(format)) return (n*100).toFixed(format.includes('.0') ? 1 : 0)+'%';
+  return raw;
+}
+function workbookStyling(styles,theme) {
+  const colors = nodes(theme,'clrScheme')[0];
+  const scheme = ['lt1','dk1','lt2','dk2','accent1','accent2','accent3','accent4','accent5','accent6','hlink','folHlink'];
+  const rgb = item => item?.getAttribute('lastClr') ?? item?.getAttribute('val');
+  function color(node) {
+    if (!node) return '';
+    const direct = node.getAttribute('rgb');
+    const themeIndex = node.getAttribute('theme');
+    const indexed = node.getAttribute('indexed');
+    const themeName = themeIndex === null ? null : scheme[Number(themeIndex)];
+    const hex = direct?.slice(-6) ?? (themeName ? rgb(nodes(colors,themeName)[0]?.firstElementChild) : null) ?? ({0:'000000',1:'FFFFFF',2:'FF0000',3:'00FF00',4:'0000FF',5:'FFFF00',6:'FF00FF',7:'00FFFF',8:'000000',9:'FFFFFF',64:'000000'})[indexed];
+    if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return '';
+    const tint = Number(node.getAttribute('tint') ?? 0);
+    const channels = [0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+    const lightness = (Math.max(...channels)+Math.min(...channels))/2;
+    const adjusted = tint<0 ? lightness*(1+tint) : lightness+(1-lightness)*tint;
+    const chromaRange = 1-Math.abs(2*lightness-1);
+    const scale = chromaRange ? (1-Math.abs(2*adjusted-1))/chromaRange : 0;
+    return '#'+channels.map(channel=>Math.round(255*(adjusted+(channel-lightness)*scale)).toString(16).padStart(2,'0')).join('');
+  }
+  const table = name => Array.from(nodes(styles,name)[0]?.children ?? []);
+  const fills = table('fills');
+  const fonts = table('fonts');
+  const borders = table('borders');
+  const formats = new Map(table('numFmts').map(item => [Number(item.getAttribute('numFmtId')),item.getAttribute('formatCode')]));
+  const standard = {14:'yyyy-mm-dd',15:'d-mmm-yy',16:'d-mmm',17:'mmm-yy',22:'m/d/yyyy',9:'0%',10:'0.00%'};
+  return table('cellXfs').map(style => {
+    const get = key => Number(style.getAttribute(key) ?? 0);
+    const font = fonts[get('fontId')];
+    const fill = nodes(fills[get('fillId')],'patternFill')[0];
+    const alignment = nodes(style,'alignment')[0];
+    const border = borders[get('borderId')];
+    const css = {};
+    if (fill?.getAttribute('patternType') === 'solid') css.backgroundColor = color(nodes(fill,'fgColor')[0]);
+    css.color = color(nodes(font,'color')[0]);
+    if (nodes(font,'b').length) css.fontWeight = '700';
+    if (nodes(font,'i').length) css.fontStyle = 'italic';
+    if (nodes(font,'u').length) css.textDecoration = 'underline';
+    const size = Number(nodes(font,'sz')[0]?.getAttribute('val') ?? 11);
+    css.fontSize = Math.min(34,Math.max(9,size*1.1))+'px';
+    const horizontal = alignment?.getAttribute('horizontal');
+    if (horizontal === 'centerContinuous' || horizontal === 'center') css.textAlign = 'center';
+    if (horizontal === 'left' || horizontal === 'right') css.textAlign = horizontal;
+    const vertical = alignment?.getAttribute('vertical');
+    if (vertical === 'top' || vertical === 'bottom') css.verticalAlign = vertical;
+    for (const side of ['left','right','top','bottom']) {
+      const edge = nodes(border,side)[0];
+      const line = edge?.getAttribute('style');
+      if (!line || line === 'none') continue;
+      const width = /medium|thick|double/i.test(line) ? 2 : 1;
+      const type = /dash/i.test(line) ? 'dashed' : /dot/i.test(line) ? 'dotted' : line === 'double' ? 'double' : 'solid';
+      css['border'+side[0].toUpperCase()+side.slice(1)] = width+'px '+type+' '+(color(nodes(edge,'color')[0]) || '#50606a');
+    }
+    return {fill:get('fillId'),css,format:formats.get(get('numFmtId')) ?? standard[get('numFmtId')] ?? ''};
+  });
+}
+function parseMonthlySchedule(sheet,fileName) {
+  const {grid,merges,lastColumn,lastRow} = sheet;
+  const value = (col,row) => String(grid.get(column(col)+row)?.label ?? '').replace(/\s+/g,' ').trim();
+  const headerRow = Array.from({length:Math.min(lastRow,20)},(_,index)=>index+1)
+    .find(row=>value(3,row)==='시공위치' && /^\d{1,2}월$/.test(value(4,row)));
+  if (!headerRow) throw new Error('월간 공정표 머리글을 찾을 수 없습니다.');
+  const reference = [sheet.name,fileName].map(name=>/(?:^|[^\d])((?:20)?\d{2})[.\-]\s*(\d{1,2})[.\-]\s*(\d{1,2})(?!\d)/.exec(name)).find(Boolean);
+  if (!reference) throw new Error('월간 공정표 시트명이나 파일명에 기준 날짜를 입력해 주세요.');
+  const year = Number(reference[1]) + (reference[1].length===2 ? 2000 : 0);
+  const referenceDate = Date.UTC(year,Number(reference[2])-1,Number(reference[3]));
+  const dates = [];
+  for (let col=4;col<=lastColumn && /^\d{1,2}$/.test(value(col,headerRow+1));col++) {
+    dates.push(Number(value(col,headerRow+1)));
+  }
+  const month = Number(value(4,headerRow).slice(0,-1));
+  const firstOfMonth = dates.indexOf(1);
+  if (firstOfMonth < 0) throw new Error('월간 공정표에서 월 시작일을 찾을 수 없습니다.');
+  const anchors = [year-1,year,year+1].map(y=>Date.UTC(y,month-1,1));
+  const anchor = anchors.sort((a,b)=>Math.abs(a-referenceDate)-Math.abs(b-referenceDate))[0];
+  const columns = dates.map((day,index)=>{
+    const date = new Date(anchor+(index-firstOfMonth)*dayMs);
+    const monthHeader = value(index+4,headerRow);
+    if (date.getUTCDate()!==day || (index>0 && monthHeader && monthHeader!==date.getUTCMonth()+1+'월')) {
+      throw new Error('월간 공정표 날짜가 연속되지 않습니다.');
+    }
+    return iso(date.getTime());
+  });
+  const mergedEnds = new Map(merges.filter(([[col,row],[endCol,endRow]])=>col>=4 && row===endRow && col<endCol)
+    .map(([[col,row],[endCol]])=>[column(col)+row,endCol]));
+  const groups = [];
+  function workFill(col,row) {
+    const background = grid.get(column(col)+row)?.css?.backgroundColor;
+    if (!/^#[0-9a-f]{6}$/i.test(background ?? '')) return null;
+    const r = background.slice(1,3), g = background.slice(3,5), b = background.slice(5,7);
+    return r===g && g===b ? null : background;
+  }
+  let group;
+  let areaRow = 0;
+  for (let row=headerRow+2;row<=lastRow;row++) {
+    const area = value(3,row);
+    if (area) {
+      group = {area,lanes:[],runs:[],monthly:true};
+      groups.push(group);
+      areaRow = row;
+    }
+    if (!group) continue;
+    const lanes = group.lanes;
+    function setMark(kind,date,mark) {
+      let lane = lanes.find(item=>item.kind===kind);
+      if (!lane) {
+        lane = {kind,marks:{}};
+        lanes.push(lane);
+      }
+      const previous = lane.marks[date];
+      if (!previous) {
+        lane.marks[date] = mark;
+      } else {
+        const works = [...markWorks(previous),...markWorks(mark)];
+        const label = [...new Set(works.map(work=>work.label))].join(' · ');
+        lane.marks[date] = {...previous,label,works};
+      }
+    }
+    let current = null;
+    for (let index=0;index<columns.length;index++) {
+      const col = index+4;
+      const address = column(col)+row;
+      const label = value(col,row);
+      const ownFill = workFill(col,row);
+      const upperFill = row>areaRow ? workFill(col,row-1) : null;
+      const date = columns[index];
+      if (label && !/^\d+$/.test(label)) {
+        const kind = classifyConstructionWork(label);
+        const tone = constructionTone(kind,label);
+        const rule = taskRule(kind,label);
+        const trigger = {'벽체배관':'wall','바닥 박스 취부':'form','바닥 배관':'slab'}[rule?.task];
+        const run = {trigger,label,floor:floorNumber(label),dates:[]};
+        group.runs.push(run);
+        const colorRow = ownFill || !upperFill ? row : row-1;
+        current = {
+          kind,run,colorRow,mark:{label,tone,background:ownFill ?? upperFill,works:[constructionWork(group.area,row,date,label,kind,ownFill ?? upperFill)]},
+          endCol:mergedEnds.get(address) ?? col
+        };
+      } else if (current && col>current.endCol) {
+        const continuation = workFill(col,current.colorRow);
+        if (!continuation && weekday(date)===0) continue;
+        if (!continuation || continuation!==current.mark.background) current = null;
+      }
+      if (current) {
+        const cellBackground = workFill(col,current.colorRow) ?? current.mark.background;
+        const works = current.mark.works.map(work=>({...work,background:cellBackground}));
+        setMark(current.kind,date,{...current.mark,background:cellBackground,works});
+        if (weekday(date)!==0) current.run.dates.push(date);
+      }
+    }
+  }
+  if (!groups.some(group=>group.lanes.length)) throw new Error('월간 공정표에서 작업을 찾을 수 없습니다.');
+  classifySteelByColor(groups);
+  return {groups,first:columns[0],last:columns.at(-1)};
+}
+
+async function readSchedule(file) {
+  const part = await xlsxParts(file);
+  const [workbook,relations,strings,styles,theme] = await Promise.all([
+    part('xl/workbook.xml'),part('xl/_rels/workbook.xml.rels'),part('xl/sharedStrings.xml'),part('xl/styles.xml'),part('xl/theme/theme1.xml')
+  ]);
+  const shared = nodes(strings,'si').map(item => nodes(item,'t').map(text => text.textContent).join(''));
+  const styleData = workbookStyling(styles,theme);
+  const sheets = [];
+  let parsedSource;
+  for (const sheet of nodes(workbook,'sheet')) {
+    const id = [...sheet.attributes].find(attr => attr.localName === 'id')?.value;
+    const target = nodes(relations,'Relationship').find(rel => rel.getAttribute('Id') === id)?.getAttribute('Target');
+    if (!target) continue;
+    const path = new URL(target,'https://xlsx.invalid/xl/workbook.xml').pathname.slice(1);
+    const doc = await part(path);
+    const cells = {};
+    const grid = new Map();
+    let lastColumn = 1, lastRow = 1;
+    for (const c of nodes(doc,'c')) {
+      const address = c.getAttribute('r');
+      if (!/^[A-Z]{1,3}\d+$/.test(address)) continue;
+      const raw = nodes(c,'v')[0]?.textContent ?? null;
+      const type = c.getAttribute('t');
+      const value = type === 's' ? shared[Number(raw)] : type === 'inlineStr' ? nodes(c,'t').map(text => text.textContent).join('') : raw;
+      const style = styleData[Number(c.getAttribute('s'))];
+      const fill = style?.fill ?? 0;
+      if (value != null || ![0,1,2,7].includes(fill)) cells[address] = [value,fill,style?.css.backgroundColor || null];
+      const label = type === 'b' ? (raw === '1' ? 'TRUE' : 'FALSE') : !type || type === 'n' ? numberLabel(value,style?.format ?? '') : value;
+      grid.set(address,{label,css:style?.css});
+      if (label != null && String(label).trim()) {
+        const [col,row] = addressParts(address);
+        lastColumn = Math.max(lastColumn,col);
+        lastRow = Math.max(lastRow,row);
+      }
+    }
+    const merges = nodes(doc,'mergeCell').map(merge => merge.getAttribute('ref').split(':').map(addressParts));
+    for (const [[c,r],[endCol,endRow]] of merges) {
+      if (c <= lastColumn && r <= lastRow && grid.get(column(c)+r)?.label) {
+        lastColumn = Math.max(lastColumn,endCol);
+        lastRow = Math.max(lastRow,endRow);
+      }
+    }
+    const colDetails = nodes(doc,'col').map(col => ({
+      min:Number(col.getAttribute('min')),max:Number(col.getAttribute('max')),
+      width:Number(col.getAttribute('width') ?? 10.625),hidden:col.getAttribute('hidden') === '1'
+    }));
+    const rowDetails = new Map(nodes(doc,'row').map(row => [Number(row.getAttribute('r')),{
+      height:Number(row.getAttribute('ht') ?? 15),hidden:row.getAttribute('hidden') === '1'
+    }]));
+    const sourceSheet = {name:sheet.getAttribute('name'),grid,merges,lastColumn,lastRow,colDetails,rowDetails};
+    sheets.push(sourceSheet);
+    if (!parsedSource) {
+      try { parsedSource = {cells,parsed:parseSchedule(cells)}; }
+      catch {
+        try { parsedSource = {cells,monthlySheet:sourceSheet,parsed:parseMonthlySchedule(sourceSheet,file.name)}; } catch {}
+      }
+    }
+  }
+  if (!sheets.length) throw new Error('표시할 엑셀 시트를 찾지 못했습니다.');
+  return {sheets,...parsedSource};
+}
+let originalSheets = [];
+let activeSheet = 0;
+let downloadUrl = null;
+function renderOriginal() {
+  const sheet = originalSheets[activeSheet];
+  if (!sheet) return;
+  const table = $('original-sheet');
+  const cols = Array.from({length:sheet.lastColumn},(_,i) => i+1);
+  const rows = Array.from({length:sheet.lastRow},(_,i) => i+1);
+  const colOption = col => sheet.colDetails.find(item => item.min <= col && col <= item.max);
+  const showHidden = $('show-hidden').checked;
+  const visibleCols = showHidden ? cols : cols.filter(col => !colOption(col)?.hidden);
+  const visibleRows = showHidden ? rows : rows.filter(row => !sheet.rowDetails.get(row)?.hidden);
+  const merged = new Map();
+  const covered = new Set();
+  for (const [[startCol,startRow],[endCol,endRow]] of sheet.merges) {
+    const mc = visibleCols.filter(col => col >= startCol && col <= endCol);
+    const mr = visibleRows.filter(row => row >= startRow && row <= endRow);
+    if (!mc.length || !mr.length) continue;
+    merged.set(column(mc[0])+mr[0],{colspan:mc.length,rowspan:mr.length,source:column(startCol)+startRow});
+    for (const r of mr) for (const c of mc) {
+      if (r !== mr[0] || c !== mc[0]) covered.add(column(c)+r);
+    }
+  }
+  table.replaceChildren();
+  const colgroup = document.createElement('colgroup');
+  const rowNumber = document.createElement('col');
+  rowNumber.style.width = '36px';
+  colgroup.append(rowNumber);
+  let width = 36;
+  for (const col of visibleCols) {
+    const element = document.createElement('col');
+    const px = Math.round((colOption(col)?.width ?? 10.625)*7+6);
+    width += px;
+    element.style.width = px+'px';
+    colgroup.append(element);
+  }
+  table.style.width = width+'px';
+  table.append(colgroup);
+  const top = table.createTHead().insertRow();
+  cell(top,'','','th');
+  visibleCols.forEach(col => cell(top,column(col),'','th'));
+  const body = table.createTBody();
+  for (const r of visibleRows) {
+    const row = body.insertRow();
+    row.style.height = (sheet.rowDetails.get(r)?.height ?? 15)*1.18+'px';
+    cell(row,r,'','th').style.position = 'static';
+    for (const c of visibleCols) {
+      const address = column(c)+r;
+      if (covered.has(address)) continue;
+      const merge = merged.get(address);
+      const value = sheet.grid.get(merge?.source ?? address);
+      const td = cell(row,value?.label ?? '');
+      if (value?.css) Object.assign(td.style,value.css);
+      if (merge) { td.colSpan = merge.colspan; td.rowSpan = merge.rowspan; }
+    }
+  }
+  $('workbook-status').textContent = '';
+}
+function showWorkbook(file,sheets) {
+  originalSheets = sheets;
+  activeSheet = 0;
+  if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+  downloadUrl = URL.createObjectURL(file);
+  $('download-source').href = downloadUrl;
+  $('download-source').download = file.name;
+  const tabs = $('sheet-tabs');
+  tabs.replaceChildren();
+  for (const [index,sheet] of sheets.entries()) {
+    action(tabs,sheet.name,() => {
+      activeSheet = index;
+      tabs.querySelectorAll('button').forEach((button,i) => button.setAttribute('aria-selected', String(i===index)));
+      renderOriginal();
+    });
+  }
+  tabs.querySelectorAll('button').forEach((button,i) => {button.setAttribute('role','tab');button.setAttribute('aria-selected',String(i===0));});
+  renderOriginal();
+}
+function togglePlanner(planner) {
+  $('schedule-view-tools').hidden = !planner;
+  $('original-panel').hidden = planner;
+  $('planner-panel').hidden = !planner;
+  $('show-original').setAttribute('aria-pressed',String(!planner));
+  $('show-planner').setAttribute('aria-pressed',String(planner));
+}
+let scheduleZoom = 100;
+function setScheduleZoom(percent) {
+  scheduleZoom = Math.min(200, Math.max(50, percent));
+  document.documentElement.style.setProperty('--schedule-zoom', String(scheduleZoom / 100));
+  $('zoom-value').textContent = scheduleZoom + '%';
+  $('zoom-out').disabled = scheduleZoom === 50;
+  $('zoom-in').disabled = scheduleZoom === 200;
+}
+$('zoom-out').onclick = () => setScheduleZoom(scheduleZoom - 10);
+$('zoom-in').onclick = () => setScheduleZoom(scheduleZoom + 10);
+$('zoom-reset').onclick = () => setScheduleZoom(100);
+$('show-original').onclick = () => togglePlanner(false);
+$('show-planner').onclick = () => togglePlanner(true);
+$('show-hidden').onchange = renderOriginal;
+async function loadOriginal(saved) {
+  if (!saved) {
+    $('workbook-status').textContent = '엑셀 파일 또는 Google 스프레드시트에서 내려받은 .xlsx 파일을 불러오세요.';
+    return;
+  }
+  try {
+    const binary = Uint8Array.from(atob(saved.base64),letter => letter.charCodeAt(0));
+    const file = new File([binary],saved.name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const result = await readSchedule(file);
+    showWorkbook(file,result.sheets);
+    if (result.parsed) { source = {name:file.name,cells:result.cells,monthlySheet:result.monthlySheet}; base = result.parsed; render(); }
+  } catch (error) {
+    const target = originalSheets.length ? 'import-status' : 'workbook-status';
+    $(target).textContent = '저장된 공정표를 복원하는 중 오류가 발생했습니다. '+error.message;
+  }
+}
+$('import-file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.disabled = true;
+  $('import-status').textContent = '공정표를 읽는 중입니다…';
+  try {
+    const result = await readSchedule(file);
+    if (!result.parsed) throw new Error('지원되는 주간 공정표 또는 DL 월간 공정표 시트를 찾지 못했습니다.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    for (let offset=0;offset<bytes.length;offset+=32768) binary += String.fromCharCode(...bytes.subarray(offset,offset+32768));
+    await writeShared('workbook',{name:file.name,base64:btoa(binary)});
+    source = {name:file.name,cells:result.cells,monthlySheet:result.monthlySheet};
+    base = result.parsed;
+    showWorkbook(file,result.sheets);
+    $('import-status').textContent = '공유 공정표를 갱신했습니다.';
+    render();
+  } catch(error) {
+    $('import-status').textContent = '불러오기 실패. ' + error.message;
+  } finally {
+    event.target.value = '';
+    event.target.disabled = false;
+  }
+};
+async function refreshSchedule() {
+  workspace.inert = true;
+  $('shared-status').textContent = '공유 공정표를 불러오는 중…';
+  try {
+    const [steel,electrical,sharedRules,workbook] = await Promise.allSettled(
+      ['steel','electrical','rules','workbook'].map(readShared)
+    );
+    if (steel.status === 'fulfilled') entries = steel.value ?? [];
+    if (electrical.status === 'fulfilled') manualEntries = electrical.value ?? [];
+    const loadedRules = sharedRules.status === 'fulfilled' && Array.isArray(sharedRules.value);
+    if (loadedRules) useSharedRules(sharedRules.value);
+    if (loadedRules && pendingSharedRules && JSON.stringify(pendingSharedRules) === JSON.stringify(sharedRules.value)) {
+      rememberPendingRules(null);
+    }
+    if (workbook.status === 'fulfilled') await loadOriginal(workbook.value);
+    render();
+    const failed = [steel,electrical,sharedRules,workbook].some(result => result.status === 'rejected');
+    $('shared-status').textContent = pendingSharedRules
+      ? '공유 저장을 기다리는 자동 설정이 있습니다. 전기 공정 자동 설정에서 다시 저장할 수 있습니다.'
+      : !loadedRules && hasSavedSharedRules
+      ? '마지막으로 저장한 자동 공정 규칙을 표시합니다.'
+      : failed ? '공유 공정표의 일부 항목을 불러오지 못했습니다.'
+      : '공유 공정표에 연결되었습니다.';
+  } catch (error) {
+    $('shared-status').textContent = error.message;
+  } finally { workspace.inert = false; }
+}
+$('refresh-schedule').onclick = () => refreshSchedule();
+if (githubBuild) {
+  const access = $('schedule-access');
+  access.hidden = false;
+  workspace.hidden = true;
+  $('refresh-schedule').disabled = true;
+  import('./firebase-schedule.mjs').then(async backend => {
+    firebaseSchedule = backend;
+    await backend.start({container:access,onRoleChange(role) {
+      firebaseRole = role;
+      const allowed = ['admin','editor','viewer'].includes(role);
+      workspace.hidden = !allowed;
+      $('refresh-schedule').disabled = !allowed;
+      document.documentElement.toggleAttribute('data-viewer',role==='viewer');
+      if (allowed) {
+        refreshSchedule();
+      } else {
+        $('shared-status').textContent = '이름 등록 후 권한이 있으면 공정표가 열립니다.';
+        for (const dialog of workspace.querySelectorAll('dialog[open]')) dialog.close();
+        shared.clear();
+      }
+    }});
+  }).catch(error=>{
+    $('shared-status').textContent = 'Firebase 연결 실패 · '+(error.code || error.message);
+  });
+} else if (location.protocol === 'file:') {
+  const publicUrl = 'https://sam-eon-schedule.greycomet130.chatgpt.site';
+  const link = document.createElement('a');
+  link.href = publicUrl;
+  link.textContent = '공개 공정관리 웹앱 열기';
+  link.style.color = 'white';
+  $('shared-status').replaceChildren(link);
+  $('refresh-schedule').hidden = true;
+  location.replace(publicUrl);
+} else {
+  refreshSchedule();
+}
+
+function scheduleZip(parts) {
+  const encoder = new TextEncoder();
+  const chunks = [], directory = [];
+  let offset = 0, directorySize = 0;
+  const crcTable = Uint32Array.from({length:256}, (_, value) => {
+    for (let i=0;i<8;i++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+    return value;
+  });
+  for (const [path,xml] of Object.entries(parts)) {
+    const name = encoder.encode(path), data = encoder.encode(xml);
+    let crc = 0xffffffff;
+    for (const byte of data) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+    crc ^= 0xffffffff;
+    const local = new Uint8Array(30 + name.length), central = new Uint8Array(46 + name.length);
+    const l = new DataView(local.buffer), c = new DataView(central.buffer);
+    l.setUint32(0,0x04034b50,true);
+    c.setUint32(0,0x02014b50,true);
+    c.setUint16(4,20,true);
+    l.setUint16(4,20,true);
+    c.setUint16(6,20,true);
+    l.setUint16(12,33,true);
+    c.setUint16(14,33,true);
+    for (const [view,pos] of [[l,14],[c,16]]) {
+      view.setUint32(pos,crc,true);
+      view.setUint32(pos+4,data.length,true);
+      view.setUint32(pos+8,data.length,true);
+      view.setUint16(pos+12,name.length,true);
+    }
+    c.setUint32(42,offset,true);
+    local.set(name,30);
+    central.set(name,46);
+    chunks.push(local,data);
+    directory.push(central);
+    offset += local.length + data.length;
+    directorySize += central.length;
+  }
+  const end = new Uint8Array(22), view = new DataView(end.buffer);
+  view.setUint32(0,0x06054b50,true);
+  view.setUint16(8,directory.length,true);
+  view.setUint16(10,directory.length,true);
+  view.setUint32(12,directorySize,true);
+  view.setUint32(16,offset,true);
+  return new Blob([...chunks,...directory,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function scheduleWorkbook(table) {
+  const xml = text => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const types = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
+  const links = entries => '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    entries.map(([type,target],i) => '<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/'+type+'" Target="'+target+'"/>').join('') + '</Relationships>';
+  const palette = new Map();
+  function rgb(color) {
+    const channels = color.match(/\d+/g);
+    if (!channels || channels.length < 3 || channels[3] === '0') return '';
+    return 'FF'+channels.slice(0,3).map(value=>Number(value).toString(16).padStart(2,'0')).join('').toUpperCase();
+  }
+  function style(cell) {
+    const css = getComputedStyle(cell);
+    const fill = rgb(css.backgroundColor), ink = rgb(css.color) || 'FF152A38';
+    const bold = Number(css.fontWeight) >= 600;
+    const key = [fill,ink,bold].join('/');
+    if (!palette.has(key)) palette.set(key,{fill,ink,bold,id:palette.size+1});
+    return palette.get(key).id;
+  }
+  const occupied = new Set(), merges = [];
+  const rows = Array.from(table.rows,(row,index) => {
+    const y = index+1;
+    let x = 1;
+    const cells = [];
+    for (const cell of row.cells) {
+      while (occupied.has(y+':'+x)) x++;
+      const address = column(x)+y;
+      const lastX = x+cell.colSpan-1, lastY = y+cell.rowSpan-1;
+      if (lastX !== x || lastY !== y) {
+        merges.push(address+':'+column(lastX)+lastY);
+        for (let r=y+1;r<=lastY;r++) for(let c=x;c<=lastX;c++) occupied.add(r+':'+c);
+      }
+      const parts = cell.querySelectorAll('.schedule-label.has-parts>span');
+      const text = parts.length ? Array.from(parts,part=>part.textContent).join(' · ') : cell.innerText.trim();
+      cells.push('<c r="'+address+'" s="'+style(cell)+'" t="inlineStr"><is><t xml:space="preserve">'+xml(text)+'</t></is></c>');
+      x = lastX+1;
+    }
+    return '<row r="'+y+'">'+cells.join('')+'</row>';
+  });
+  const colors = [...palette.values()];
+  const fonts = colors.map(({ink,bold}) => '<font>'+(bold?'<b/>':'')+'<sz val="10"/><color rgb="'+ink+'"/><name val="맑은 고딕"/></font>');
+  const fills = colors.filter(item=>item.fill);
+  const formats = colors.map(item => '<xf numFmtId="0" fontId="'+item.id+'" fillId="'+(item.fill?fills.indexOf(item)+2:0)+'" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>');
+  const lastColumn = Array.from(table.rows[0].cells).reduce((total,cell) => total+cell.colSpan,0);
+  return scheduleZip({
+    '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+types+'.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="'+types+'.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="'+types+'.styles+xml"/></Types>',
+    '_rels/.rels':links([['officeDocument','xl/workbook.xml']]),
+    'xl/_rels/workbook.xml.rels':links([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']]),
+    'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="공정표" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/styles.xml':'<styleSheet xmlns="'+ns+'"><fonts count="'+(fonts.length+1)+'"><font><sz val="10"/><name val="맑은 고딕"/></font>'+fonts.join('')+'</fonts><fills count="'+(fills.length+2)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fills.map(item=>'<fill><patternFill patternType="solid"><fgColor rgb="'+item.fill+'"/><bgColor indexed="64"/></patternFill></fill>').join('')+'</fills><borders count="2"><border/><border>'+['left','right','top','bottom'].map(side=>'<'+side+' style="thin"><color rgb="FFD7E1E6"/></'+side+'>').join('')+'</border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+(formats.length+1)+'"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+formats.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+    'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="4" topLeftCell="C5" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="C5" sqref="C5"/></sheetView></sheetViews><cols><col min="1" max="2" width="20" customWidth="1"/>'+ (lastColumn>2?'<col min="3" max="'+lastColumn+'" width="13" customWidth="1"/>':'')+'</cols><sheetData>'+rows.join('')+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(range=>'<mergeCell ref="'+range+'"/>').join('')+'</mergeCells>':'')+'</worksheet>'
+  });
+}
+$('export-schedule').onclick = () => {
+  const url = URL.createObjectURL(scheduleWorkbook($('schedule')));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = $('schedule-title').textContent+' '+$('view').value+'.xlsx';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),30000);
+};
+
+const zoningDialog = $('zoning-dialog');
+const zoningInput = $('zoning-file');
+const zoningStatus = $('zoning-status');
+let zoningUrl;
+let zoningLoaded = false;
+function zoningDatabase() {
+  return new Promise((resolve,reject) => {
+    const request = indexedDB.open('schedule-zoning-drawing',1);
+    request.onupgradeneeded = () => request.result.createObjectStore('drawings');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function zoningStorage(file) {
+  const database = await zoningDatabase();
+  try {
+    return await new Promise((resolve,reject) => {
+      const transaction = database.transaction('drawings',file ? 'readwrite' : 'readonly');
+      const store = transaction.objectStore('drawings');
+      const request = file ? store.put(file,'current') : store.get('current');
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    database.close();
+  }
+}
+const zoningTypes = {pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp'};
+function zoningFileType(file) {
+  return zoningTypes[/\.(pdf|png|jpe?g|webp)$/i.exec(file.name)?.[1].toLowerCase()];
+}
+function showZoningDrawing(file) {
+  if (zoningUrl) URL.revokeObjectURL(zoningUrl);
+  const type = zoningFileType(file);
+  zoningUrl = URL.createObjectURL(file.slice(0,file.size,type));
+  const drawing = document.createElement(type === 'application/pdf' ? 'iframe' : 'img');
+  if (drawing.tagName === 'IFRAME') drawing.title = file.name;
+  else drawing.alt = file.name;
+  drawing.src = zoningUrl;
+  $('zoning-preview').replaceChildren(drawing);
+  const thumbnail = document.createElement(type === 'application/pdf' ? 'iframe' : 'img');
+  if (thumbnail.tagName === 'IFRAME') {
+    thumbnail.title = '조닝 도면 미리보기';
+    thumbnail.tabIndex = -1;
+    thumbnail.src = zoningUrl + '#toolbar=0&navpanes=0&scrollbar=0&page=1&view=Fit';
+  } else {
+    thumbnail.alt = '';
+    thumbnail.src = zoningUrl;
+  }
+  $('zoning-thumbnail').replaceChildren(thumbnail);
+  $('zoning-name').textContent = file.name;
+  const link = $('zoning-open-file');
+  link.href = zoningUrl;
+  link.hidden = false;
+}
+$('open-zoning').onclick = async () => {
+  zoningDialog.showModal();
+  if (!firebaseSchedule) return;
+  try {
+    const saved = await readShared('zoning');
+    if (saved) {
+      const bytes = Uint8Array.from(atob(saved.base64),character=>character.charCodeAt(0));
+      showZoningDrawing(new File([bytes],saved.name,{type:saved.type}));
+    }
+  } catch(error){ zoningStatus.textContent = error.message; }
+};
+async function restoreZoningDrawing() {
+  if (zoningLoaded) return;
+  zoningLoaded = true;
+  const file = await zoningStorage().catch(() => null);
+  if (file && !zoningUrl) showZoningDrawing(file);
+}
+if (!githubBuild) restoreZoningDrawing();
+$('choose-zoning').onclick = () => zoningInput.click();
+$('zoning-close').onclick = () => zoningDialog.close();
+zoningInput.onchange = async () => {
+  const file = zoningInput.files[0];
+  zoningInput.value = '';
+  if (!file) return;
+  if (!zoningFileType(file)) {
+    zoningStatus.textContent = 'PDF, PNG, JPG 또는 WebP 파일을 선택하세요.';
+    return;
+  }
+  zoningStatus.textContent = '';
+  try {
+    if (firebaseSchedule) {
+      if (!shared.has('zoning')) await readShared('zoning');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = '';
+      for (let offset=0;offset<bytes.length;offset+=32768) binary += String.fromCharCode(...bytes.subarray(offset,offset+32768));
+      await writeShared('zoning',{name:file.name,type:zoningFileType(file),base64:btoa(binary)});
+    } else await zoningStorage(file);
+    showZoningDrawing(file);
+  } catch(error) {
+    if (!firebaseSchedule) showZoningDrawing(file);
+    zoningStatus.textContent = firebaseSchedule ? error.message : '이 브라우저에 도면을 저장할 수 없어 현재 화면에서만 표시합니다.';
+  }
+};
+</script>
+</html>
