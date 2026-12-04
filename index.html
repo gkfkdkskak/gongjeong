@@ -74,6 +74,15 @@
 #zoning-name{overflow-wrap:anywhere}
 #zoning-preview>iframe{width:100%;height:70vh;border:1px solid #cbd5e1}
 #zoning-preview>img{display:block;max-width:100%;max-height:70vh;margin:auto;object-fit:contain}
+.schedule-briefing-view body {background:white}
+.schedule-briefing-view header.app-header {padding:8px 12px;background:white;color:#152a38}
+.schedule-briefing-view header.app-header h1,.schedule-briefing-view #refresh-schedule,
+.schedule-briefing-view .schedule-top,.schedule-briefing-view .zoom-tools,
+.schedule-briefing-view #original-panel {display:none!important}
+.schedule-briefing-view main {padding:0;max-width:none}
+.schedule-briefing-view section.schedule-card {border:0;padding:8px 12px;margin:0;box-shadow:none}
+.schedule-briefing-view #schedule {--area-width:105px;--trade-width:90px;--date-width:106px}
+.schedule-briefing-view #schedule-access form {margin:8px 12px}
 </style>
 <style>
 #original-sheet{min-width:100%;width:max-content;table-layout:fixed}.original-scroll{max-height:72vh;border:1px solid #dce6eb}.original-scroll td,.original-scroll th{padding:2px 4px;text-align:left;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:middle}.original-scroll th{position:sticky;top:0;z-index:1;text-align:center;font-size:11px}.original-scroll td:nth-child(2){min-width:0}.workbook-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.workbook-tools a{color:#0f655a}.sheet-tabs{display:flex;flex-wrap:wrap;gap:6px}.sheet-tabs button[aria-selected=true]{background:#0f655a;color:white}.panel-toggle{display:flex;gap:6px;margin-bottom:14px}.panel-toggle button[aria-pressed=true]{background:#102c3c;color:white}
@@ -1039,15 +1048,15 @@ function refreshSheetView() {
 function render() {
   renderRuleIndex();
   const areaNames = [...new Set([...base.groups,...entries,...manualEntries].map(item => item.area))];
-  const activeAreas = renderAreaFilter(areaNames);
+  const activeAreas = briefingView ? new Set() : renderAreaFilter(areaNames);
   const inScope = item => !activeAreas.size || activeAreas.has(item.area);
   const sourceGroups = base.groups.filter(inScope);
-  const all = schedulePeriod === 'all';
+  const all = !briefingView && schedulePeriod === 'all';
   const sorted = [...entries].sort((a,b) => a.start.localeCompare(b.start) || a.area.localeCompare(b.area,'ko'));
   const scopedSteel = sorted.filter(inScope);
   const scopedManual = manualEntries.filter(inScope);
   const range = all ? completeScheduleRange(sourceGroups,scopedSteel,scopedManual) : null;
-  const first = all ? (allScheduleStart || range.first || defaultScheduleStart()) : view.value;
+  const first = all ? (allScheduleStart || range.first || defaultScheduleStart()) : (briefingView ? localScheduleDate() : view.value);
   if (all) view.value = first;
   $('prev').hidden = all;
   $('next').hidden = all;
@@ -1062,10 +1071,10 @@ function render() {
     if (!endField.value || endField.value < first) endField.value = first;
     if (endField.value > endField.max) endField.value = endField.max;
   }
-  const last = all ? (range.last > first ? range.last : first) : periodEnd(first,schedulePeriod,endField.value);
+  const last = all ? (range.last > first ? range.last : first) : periodEnd(first,briefingView ? '7' : schedulePeriod,endField.value);
   const count = Math.round((Date.parse(last) - Date.parse(first))/dayMs)+1;
   const dates = Array.from({length:Math.min(count,730)}, (_, i) => add(first, i));
-  const periodLabel = all ? '전체 기간' : $('period').selectedOptions[0].textContent;
+  const periodLabel = briefingView ? '오늘부터 7일' : all ? '전체 기간' : $('period').selectedOptions[0].textContent;
   $('schedule-title').textContent = periodLabel + ' 공정표';
   $('source-name').textContent = source.name;
   $('source-name').title = source.name;
@@ -1083,7 +1092,8 @@ function render() {
     else openDateEntry(dates[index],td.dataset.area);
   };
   const list = header($('list'), ['동·구간','기준 공정','철근 시작','철근 종료','자동 배치 결과','관리']);
-  const groups = withOurWork(sourceGroups,scopedManual,scopedSteel,dates);
+  const groups = withOurWork(sourceGroups,scopedManual,scopedSteel,dates).filter(group =>
+    !briefingView || scheduleLanes(group).some(lane => dates.some(date => lane.marks[date]?.label)));
   renderBuildingIndex(groups, dates);
   for (const group of groups) paintGroup(schedule,group,dates,dates.indexOf(today));
   for (const entry of sorted) {
@@ -1099,10 +1109,18 @@ function render() {
       save('공정을 삭제했습니다.');
     });
   }
+  if (briefingView) {
+    schedule.onclick = null;
+    for (const button of $('schedule').querySelectorAll('.date-open')) button.replaceWith(button.textContent);
+    for (const item of schedule.querySelectorAll('td[tabindex]')) {
+      item.removeAttribute('tabindex');
+      item.onkeydown = null;
+    }
+  }
   if (!groups.length) cell(schedule.insertRow(),'이 기간에 표시할 공정이 없습니다.').colSpan = dates.length+2;
   if (!entries.length) cell(list.insertRow(),'수동 등록한 공정이 없습니다.').colSpan = 6;
   renderManual(areaNames,inScope);
-  refreshSheetView();
+  if (!briefingView) refreshSheetView();
 }
 function reset() {
   editing = null;
@@ -1121,6 +1139,15 @@ function edit(entry) {
 }
 const shared = new Map();
 const githubBuild = document.documentElement.hasAttribute('data-github');
+const briefingView = githubBuild && new URLSearchParams(location.search).get('view') === 'briefing';
+document.documentElement.classList.toggle('schedule-briefing-view', briefingView);
+if (briefingView) {
+  window.setInterval(() => {
+    if (!document.hidden && window.frameElement?.getClientRects().length &&
+        firebaseRole && !workspace.inert) refreshSchedule();
+  }, 120000);
+}
+
 let firebaseSchedule;
 let firebaseRole;
 async function readShared(name) {
@@ -1878,7 +1905,7 @@ $('import-file').onchange = async event => {
 async function refreshSchedule() {
   workspace.inert = true;
   $('shared-status').textContent = '공유 공정표를 불러오는 중…';
-  if (firebaseSchedule) refreshSharedZoning();
+  if (firebaseSchedule && !briefingView) refreshSharedZoning();
   try {
     const [steel,electrical,sharedRules,workbook] = await Promise.allSettled(
       ['steel','electrical','rules','workbook'].map(readShared)
