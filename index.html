@@ -705,24 +705,8 @@ function sizeScheduleColumns(table, dateCount) {
 function scheduleHeader(table, dates, today) {
   const body = header(table,['동·구간','공정']);
   sizeScheduleColumns(table, dates.length);
-  const weekRow = table.tHead.rows[0];
-  for (const heading of weekRow.cells) heading.rowSpan = 4;
-  const currentWeek = add(today,-((weekday(today)+6)%7));
-  const previousWeek = add(currentWeek,-7);
-  const nextWeek = add(previousWeek,14);
-  const followingWeek = add(previousWeek,21);
-  let weekLabel, weekHeading;
-  for (const date of dates) {
-    const label = date < previousWeek || date >= followingWeek ? ''
-      : date < currentWeek ? '전주' : date < nextWeek ? '금주' : '차주';
-    if (label === weekLabel) {
-      weekHeading.colSpan++;
-    } else {
-      weekLabel = label;
-      weekHeading = cell(weekRow,label,'','th');
-    }
-  }
-  const monthRow = table.tHead.insertRow();
+  const monthRow = table.tHead.rows[0];
+  for (const heading of monthRow.cells) heading.rowSpan = 3;
   const dayRow = table.tHead.insertRow();
   const weekdayRow = table.tHead.insertRow();
   let month, monthHeading;
