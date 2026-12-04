@@ -89,6 +89,12 @@
 .schedule-briefing-view #schedule {--area-width:92px;--trade-width:76px;--date-width:60px;width:100%;min-width:590px}
 .schedule-briefing-view #schedule th,.schedule-briefing-view #schedule td {padding:4px 3px;font-size:12px}
 .schedule-briefing-view #schedule .schedule-label>span {padding-inline:3px}
+.schedule-briefing-view :is(#building-color-index,#rule-color-index,#area-filter){display:none}
+#briefing-today:not([hidden]){margin:4px 0 10px;padding:8px 10px;background:#f4f8fa;border:1px solid #dce6eb;border-radius:8px}
+#briefing-today dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px 12px;margin:5px 0 0;font-size:14px}
+#briefing-today dt{font-weight:700}
+#briefing-today dd{margin:0;overflow-wrap:anywhere}
+#area-share-status{margin-top:6px;max-width:250px;font-size:13px}
 .schedule-briefing-view #schedule-access form {margin:8px 12px}
 </style>
 <style>
@@ -187,7 +193,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 <div class="nav schedule-view-tools" id="schedule-view-tools" role="group" aria-label="공정표 표시와 출력"><div class="schedule-filters">
 <details id="area-filter" class="area-filter">
 <summary id="area-filter-summary">동·구간 · 전체</summary>
-<div class="area-filter-panel"><button type="button" id="area-filter-reset">전체 보기</button><div id="area-filter-options"></div></div>
+<div class="area-filter-panel"><button type="button" id="area-filter-reset">전체 보기</button><div id="area-filter-options"></div><button type="button" id="save-briefing-areas" class="primary" hidden>브리핑에 저장</button><p id="area-share-status" role="status"></p></div>
 </details>
 <label>기간<select id="period"><option value="7">1주</option><option value="14">2주</option><option value="21">3주</option><option value="28">4주</option><option value="2m">2달</option><option value="3m">3달</option><option value="all" selected>전체보기</option><option value="custom">직접 지정</option></select></label>
 </div><div class="nav schedule-date-controls"><button id="prev" aria-label="이전 주">‹</button><label>시작일<input id="view" type="date"></label><button type="button" id="reset-schedule-start" hidden>전체 범위</button><label id="custom-end-field" hidden>종료일<input id="custom-end" type="date"></label><button id="next" aria-label="다음 주">›</button><button type="button" id="export-schedule">엑셀 출력</button></div></div>
@@ -245,6 +251,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 </div>
 <div id="planner-panel">
 <div class="toolbar"><h2 id="schedule-title">전체 기간 공정표</h2></div>
+<div id="briefing-today" aria-label="오늘 작업 요약" hidden><strong>오늘 작업</strong><dl></dl></div>
 <div class="legend" id="building-color-index" aria-label="건축 공정 범례"></div>
 <div class="legend" id="rule-color-index" aria-label="전기 공정 색인표"></div>
 <div class="scroll"><table id="schedule" aria-label="공정표"></table></div>
@@ -341,6 +348,7 @@ function floorNumber(label) {
 }
 const areaFilterKey = 'schedule-selected-areas-v1';
 let selectedAreas = new Set();
+let briefingAreas = new Set();
 try {
   const saved = JSON.parse(localStorage.getItem(areaFilterKey));
   if (Array.isArray(saved)) selectedAreas = new Set(saved);
@@ -351,6 +359,7 @@ function saveAreaFilter() {
 function renderAreaFilter(names) {
   const options = $('area-filter-options');
   const focusedArea = options.contains(document.activeElement) ? document.activeElement.value : null;
+  if (briefingView) return new Set(names.filter(name => briefingAreas.has(name)));
   const activeAreas = new Set(names.filter(name => selectedAreas.has(name)));
   $('area-filter-summary').textContent = activeAreas.size ? '동·구간 · '+activeAreas.size+'개 선택' : '동·구간 · 전체';
   const labels = names.map(name => {
@@ -921,6 +930,36 @@ function applySourceColor(element, background) {
   element.style.backgroundColor = background || 'transparent';
   element.style.color = background ? inkFor(background) : '#172b34';
 }
+function renderBriefingToday(groups, today) {
+  const summary = $('briefing-today');
+  const categories = new Map([
+    ['steel',['철근',new Set()]], ['formwork',['형틀',new Set()]],
+    ['pour',['타설',new Set()]], ['other',['기타',new Set()]]
+  ]);
+  for (const group of groups) {
+    for (const lane of group.lanes) {
+      const mark = lane.marks[today];
+      if (!mark?.label?.trim() || lane.kind === '전기') continue;
+      const works = markWorks(mark);
+      const tones = works.length > 1
+        ? works.map(work => work.kind === '형틀/타설' && work.color === 4
+          ? 'pour' : constructionTone(work.kind,work.label))
+        : [mark.tone];
+      for (const tone of tones) categories.get(tone)?.[1].add(group.area);
+    }
+  }
+  const rows = [...categories.values()].map(([label,areas]) => {
+    const row = document.createElement('div');
+    const term = document.createElement('dt');
+    const value = document.createElement('dd');
+    term.textContent = label;
+    value.textContent = [...areas].join(' · ') || '없음';
+    row.append(term,value);
+    return row;
+  });
+  summary.querySelector('dl').replaceChildren(...rows);
+  summary.hidden = false;
+}
 function renderBuildingIndex(groups, dates) {
   const index = $('building-color-index');
   index.replaceChildren();
@@ -1053,7 +1092,7 @@ function refreshSheetView() {
   });
 }
 function render() {
-  renderRuleIndex();
+  if (!briefingView) renderRuleIndex();
   const areaNames = [...new Set([...base.groups,...entries,...manualEntries].map(item => item.area))];
   const activeAreas = renderAreaFilter(areaNames);
   const inScope = item => !activeAreas.size || activeAreas.has(item.area);
@@ -1063,12 +1102,12 @@ function render() {
   const scopedSteel = sorted.filter(inScope);
   const scopedManual = manualEntries.filter(inScope);
   const range = all ? completeScheduleRange(sourceGroups,scopedSteel,scopedManual) : null;
-  const first = all ? (allScheduleStart || range.first || defaultScheduleStart()) : (briefingView ? localScheduleDate() : view.value);
+  const today = briefingView ? iso(Date.now()+9*60*60*1000) : localScheduleDate();
+  const first = all ? (allScheduleStart || range.first || defaultScheduleStart()) : (briefingView ? today : view.value);
   if (all) view.value = first;
   $('prev').hidden = all;
   $('next').hidden = all;
   $('reset-schedule-start').hidden = !all || !allScheduleStart;
-  const today = localScheduleDate();
   const custom = schedulePeriod === 'custom';
   const endField = $('custom-end');
   $('custom-end-field').hidden = !custom;
@@ -1101,7 +1140,8 @@ function render() {
   const list = header($('list'), ['동·구간','기준 공정','철근 시작','철근 종료','자동 배치 결과','관리']);
   const groups = withOurWork(sourceGroups,scopedManual,scopedSteel,dates).filter(group =>
     !briefingView || activeAreas.size > 0 || scheduleLanes(group).some(lane => dates.some(date => lane.marks[date]?.label)));
-  renderBuildingIndex(groups, dates);
+  if (briefingView) renderBriefingToday(groups, today);
+  else renderBuildingIndex(groups, dates);
   for (const group of groups) paintGroup(schedule,group,dates,dates.indexOf(today));
   for (const entry of sorted) {
     const jobs = entryJobs(entry);
@@ -1149,16 +1189,6 @@ const githubBuild = document.documentElement.hasAttribute('data-github');
 const briefingView = githubBuild && new URLSearchParams(location.search).get('view') === 'briefing';
 document.documentElement.classList.toggle('schedule-briefing-view', briefingView);
 if (briefingView) {
-  window.addEventListener('storage', event => {
-    if (event.key !== areaFilterKey && event.key !== null) return;
-    try {
-      const saved = JSON.parse(localStorage.getItem(areaFilterKey));
-      selectedAreas = new Set(Array.isArray(saved) ? saved : []);
-    } catch {
-      return;
-    }
-    if (firebaseRole && !workspace.inert) render();
-  });
   window.setInterval(() => {
     if (!document.hidden && window.frameElement?.getClientRects().length &&
         firebaseRole && !workspace.inert) refreshSchedule();
@@ -1254,6 +1284,21 @@ $('area-filter-reset').onclick = () => {
   selectedAreas.clear();
   saveAreaFilter();
   render();
+};
+const saveBriefingAreas = $('save-briefing-areas');
+saveBriefingAreas.onclick = async () => {
+  const status = $('area-share-status');
+  saveBriefingAreas.disabled = true;
+  status.textContent = '저장 중…';
+  try {
+    await firebaseSchedule.saveBriefingAreas([...selectedAreas]);
+    status.textContent = '모든 전체화면 브리핑에 저장했습니다.';
+  } catch (error) {
+    status.textContent = '브리핑에 저장하지 못했습니다. 다시 시도하세요.';
+    console.error(error);
+  } finally {
+    saveBriefingAreas.disabled = false;
+  }
 };
 const manualForm = $('manual-entry');
 const manualField = name => manualForm.elements.namedItem(name);
@@ -1953,7 +1998,8 @@ if (githubBuild) {
   access.hidden = false;
   workspace.hidden = true;
   $('refresh-schedule').disabled = true;
-  import('./firebase-schedule.mjs?v=5').then(async backend => {
+  let stopBriefingAreas;
+  import('./firebase-schedule.mjs?v=6').then(async backend => {
     firebaseSchedule = backend;
     await backend.start({container:access,onRoleChange(role) {
       firebaseRole = role;
@@ -1961,7 +2007,19 @@ if (githubBuild) {
       workspace.hidden = !allowed;
       $('refresh-schedule').disabled = !allowed;
       document.documentElement.toggleAttribute('data-viewer',role==='viewer');
+      saveBriefingAreas.hidden = !allowed || briefingView;
+      stopBriefingAreas?.();
+      stopBriefingAreas = undefined;
       if (allowed) {
+        if (briefingView) {
+          stopBriefingAreas = backend.watchBriefingAreas(areas => {
+            briefingAreas = new Set(areas);
+            if (!workspace.inert) render();
+          }, error => {
+            $('shared-status').textContent = '공유 동·구간을 불러오지 못했습니다.';
+            console.error(error);
+          });
+        }
         refreshSchedule();
       } else {
         $('shared-status').textContent = '이름을 등록하면 공정표가 열립니다.';
