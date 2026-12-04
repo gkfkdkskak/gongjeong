@@ -99,3 +99,20 @@ export async function start({container,onRoleChange}) {
     finally { submit.disabled=false; }
   };
 }
+
+export function saveBriefingAreas(areas) {
+  return setDoc(sharedDoc('briefingAreas'),{payload:JSON.stringify(areas)});
+}
+export function watchBriefingAreas(onAreas,onError) {
+  return onSnapshot(sharedDoc('briefingAreas'),snapshot=>{
+    try {
+      const value = JSON.parse(snapshot.data()?.payload ?? '[]');
+      if (!Array.isArray(value) || !value.every(area => typeof area === 'string')) {
+        throw new Error('공유 동·구간 형식이 잘못되었습니다.');
+      }
+      onAreas(value);
+    } catch (error) {
+      onError(error);
+    }
+  },onError);
+}
