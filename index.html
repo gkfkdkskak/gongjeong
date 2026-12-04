@@ -89,7 +89,11 @@
 .schedule-briefing-view #schedule {--area-width:92px;--trade-width:76px;--date-width:60px;width:100%;min-width:590px}
 .schedule-briefing-view #schedule th,.schedule-briefing-view #schedule td {padding:4px 3px;font-size:12px}
 .schedule-briefing-view #schedule .schedule-label>span {padding-inline:3px}
-.schedule-briefing-view :is(#building-color-index,#rule-color-index,#area-filter){display:none}
+.schedule-briefing-view :is(#building-color-index,#rule-color-index){display:none}
+.schedule-briefing-view #planner-panel>.toolbar{gap:8px}
+.schedule-briefing-view #area-filter{z-index:11;margin-left:auto}
+.schedule-briefing-view #area-filter .area-filter-panel{left:auto;right:0;max-width:min(280px,calc(100vw - 24px))}
+.schedule-briefing-view #area-filter-options{max-height:min(260px,35dvh)}
 #briefing-today:not([hidden]){margin:4px 0 10px;padding:8px 10px;background:#f4f8fa;border:1px solid #dce6eb;border-radius:8px}
 #briefing-today dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px 12px;margin:5px 0 0;font-size:14px}
 #briefing-today dt{font-weight:700}
@@ -349,6 +353,7 @@ function floorNumber(label) {
 const areaFilterKey = 'schedule-selected-areas-v1';
 let selectedAreas = new Set();
 let briefingAreas = new Set();
+let briefingAreaDraft = null;
 try {
   const saved = JSON.parse(localStorage.getItem(areaFilterKey));
   if (Array.isArray(saved)) selectedAreas = new Set(saved);
@@ -359,8 +364,8 @@ function saveAreaFilter() {
 function renderAreaFilter(names) {
   const options = $('area-filter-options');
   const focusedArea = options.contains(document.activeElement) ? document.activeElement.value : null;
-  if (briefingView) return new Set(names.filter(name => briefingAreas.has(name)));
-  const activeAreas = new Set(names.filter(name => selectedAreas.has(name)));
+  const selection = briefingView ? (briefingAreaDraft ?? briefingAreas) : selectedAreas;
+  const activeAreas = new Set(names.filter(name => selection.has(name)));
   $('area-filter-summary').textContent = activeAreas.size ? '동·구간 · '+activeAreas.size+'개 선택' : '동·구간 · 전체';
   const labels = names.map(name => {
     const label = document.createElement('label');
@@ -369,10 +374,14 @@ function renderAreaFilter(names) {
     input.value = name;
     input.checked = activeAreas.has(name);
     input.onchange = () => {
-      selectedAreas = activeAreas;
-      if (input.checked) selectedAreas.add(name);
-      else selectedAreas.delete(name);
-      saveAreaFilter();
+      if (input.checked) activeAreas.add(name);
+      else activeAreas.delete(name);
+      if (briefingView) briefingAreaDraft = activeAreas;
+      else {
+        selectedAreas = activeAreas;
+        saveAreaFilter();
+      }
+      $('area-share-status').textContent = '';
       render();
     };
     label.append(input,name);
@@ -380,7 +389,7 @@ function renderAreaFilter(names) {
   });
   options.replaceChildren(...labels);
   if (focusedArea !== null) labels.find(label => label.firstChild.value === focusedArea)?.firstChild.focus();
-  return activeAreas;
+  return briefingView ? new Set(names.filter(name => briefingAreas.has(name))) : activeAreas;
 }
 function resolveArea(area) {
   const names = [...new Set(base.groups.map(group => group.area))];
@@ -1189,6 +1198,7 @@ const githubBuild = document.documentElement.hasAttribute('data-github');
 const briefingView = githubBuild && new URLSearchParams(location.search).get('view') === 'briefing';
 document.documentElement.classList.toggle('schedule-briefing-view', briefingView);
 if (briefingView) {
+  document.querySelector('#planner-panel > .toolbar').append($('area-filter'));
   window.setInterval(() => {
     if (!document.hidden && window.frameElement?.getClientRects().length &&
         firebaseRole && !workspace.inert) refreshSchedule();
@@ -1281,8 +1291,12 @@ $('period').onchange = event => {
   render();
 };
 $('area-filter-reset').onclick = () => {
-  selectedAreas.clear();
-  saveAreaFilter();
+  if (briefingView) briefingAreaDraft = new Set();
+  else {
+    selectedAreas.clear();
+    saveAreaFilter();
+  }
+  $('area-share-status').textContent = '';
   render();
 };
 const saveBriefingAreas = $('save-briefing-areas');
@@ -1291,7 +1305,12 @@ saveBriefingAreas.onclick = async () => {
   saveBriefingAreas.disabled = true;
   status.textContent = '저장 중…';
   try {
-    await firebaseSchedule.saveBriefingAreas([...selectedAreas]);
+    const selection = briefingView ? (briefingAreaDraft ?? briefingAreas) : selectedAreas;
+    await firebaseSchedule.saveBriefingAreas([...selection]);
+    if (briefingView && briefingAreaDraft === selection) {
+      briefingAreaDraft = null;
+      render();
+    }
     status.textContent = '모든 전체화면 브리핑에 저장했습니다.';
   } catch (error) {
     status.textContent = '브리핑에 저장하지 못했습니다. 다시 시도하세요.';
@@ -2007,7 +2026,7 @@ if (githubBuild) {
       workspace.hidden = !allowed;
       $('refresh-schedule').disabled = !allowed;
       document.documentElement.toggleAttribute('data-viewer',role==='viewer');
-      saveBriefingAreas.hidden = !allowed || briefingView;
+      saveBriefingAreas.hidden = !allowed;
       stopBriefingAreas?.();
       stopBriefingAreas = undefined;
       if (allowed) {
