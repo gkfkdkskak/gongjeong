@@ -989,6 +989,53 @@ function completeScheduleRange(sourceGroups, steelEntries, manualJobs) {
   for (const job of manualJobs) include(job.start,job.end);
   return {first,last};
 }
+let publishedSheetVersion = '';
+function refreshSheetView() {
+  if (!firebaseSchedule || firebaseRole !== 'editor' || !base.groups.length) return;
+  const names = ['workbook','rules','steel','electrical'];
+  const versions = Object.fromEntries(names.map(name => [name,shared.get(name)?.version]));
+  if (names.some(name => versions[name] === undefined) || !versions.workbook) return;
+  const today = localScheduleDate();
+  const version = JSON.stringify([today,versions]);
+  if (publishedSheetVersion === version) return;
+  const {first,last} = completeScheduleRange(base.groups,entries,manualEntries);
+  const count = Math.min(730,Math.round((Date.parse(last)-Date.parse(first))/dayMs)+1);
+  if (!(count > 0)) return;
+  const dates = Array.from({length:count},(_,index)=>add(first,index));
+  const table = document.createElement('table');
+  table.style.cssText = 'position:fixed;left:-100000px;top:0;pointer-events:none';
+  table.setAttribute('aria-hidden','true');
+  workspace.append(table);
+  let view;
+  try {
+    const [body] = scheduleHeader(table,dates,today);
+    const groups = withOurWork(base.groups,[],entries,dates);
+    const knownAreas = new Set(groups.map(group=>group.area));
+    for (const {area} of manualEntries) {
+      if (knownAreas.has(area)) continue;
+      groups.push({area,lanes:[]});
+      knownAreas.add(area);
+    }
+    for (const group of groups) paintGroup(body,group,dates,-1);
+    view = {schema:1,dates,areas:groups.map(group=>group.area),rows:Array.from(table.rows,row=>Array.from(row.cells,item=>{
+      const parts = [...item.querySelectorAll('.schedule-label > span')];
+      const label = parts.length ? parts.map(part=>part.textContent).join(' · ') : item.textContent;
+      const tone = getComputedStyle(item);
+      const background = tone.backgroundColor === 'rgba(0, 0, 0, 0)' && parts.length
+        ? getComputedStyle(parts[0]).backgroundColor : tone.backgroundColor;
+      const color = css => {
+        const channels = css.match(/[\d.]+/g);
+        return channels && channels[3] !== '0' ? '#'+channels.slice(0,3).map(n=>Number(n).toString(16).padStart(2,'0')).join('') : '';
+      };
+      return [label,item.colSpan,item.rowSpan,color(background)];
+    }))};
+  } finally { table.remove(); }
+  publishedSheetVersion = version;
+  firebaseSchedule.publishSheetView(view,versions).catch(error=>{
+    if (publishedSheetVersion === version) publishedSheetVersion = '';
+    $('shared-status').textContent += ' · 구글 시트 갱신 실패. '+error.message;
+  });
+}
 function render() {
   renderRuleIndex();
   const areaNames = [...new Set([...base.groups,...entries,...manualEntries].map(item => item.area))];
@@ -1055,6 +1102,7 @@ function render() {
   if (!groups.length) cell(schedule.insertRow(),'이 기간에 표시할 공정이 없습니다.').colSpan = dates.length+2;
   if (!entries.length) cell(list.insertRow(),'수동 등록한 공정이 없습니다.').colSpan = 6;
   renderManual(areaNames,inScope);
+  refreshSheetView();
 }
 function reset() {
   editing = null;
@@ -1861,7 +1909,7 @@ if (githubBuild) {
   access.hidden = false;
   workspace.hidden = true;
   $('refresh-schedule').disabled = true;
-  import('./firebase-schedule.mjs?v=4').then(async backend => {
+  import('./firebase-schedule.mjs?v=5').then(async backend => {
     firebaseSchedule = backend;
     await backend.start({container:access,onRoleChange(role) {
       firebaseRole = role;
