@@ -1050,7 +1050,7 @@ function refreshSheetView() {
 function render() {
   renderRuleIndex();
   const areaNames = [...new Set([...base.groups,...entries,...manualEntries].map(item => item.area))];
-  const activeAreas = briefingView ? new Set() : renderAreaFilter(areaNames);
+  const activeAreas = renderAreaFilter(areaNames);
   const inScope = item => !activeAreas.size || activeAreas.has(item.area);
   const sourceGroups = base.groups.filter(inScope);
   const all = !briefingView && schedulePeriod === 'all';
@@ -1095,7 +1095,7 @@ function render() {
   };
   const list = header($('list'), ['동·구간','기준 공정','철근 시작','철근 종료','자동 배치 결과','관리']);
   const groups = withOurWork(sourceGroups,scopedManual,scopedSteel,dates).filter(group =>
-    !briefingView || scheduleLanes(group).some(lane => dates.some(date => lane.marks[date]?.label)));
+    !briefingView || activeAreas.size > 0 || scheduleLanes(group).some(lane => dates.some(date => lane.marks[date]?.label)));
   renderBuildingIndex(groups, dates);
   for (const group of groups) paintGroup(schedule,group,dates,dates.indexOf(today));
   for (const entry of sorted) {
@@ -1144,6 +1144,16 @@ const githubBuild = document.documentElement.hasAttribute('data-github');
 const briefingView = githubBuild && new URLSearchParams(location.search).get('view') === 'briefing';
 document.documentElement.classList.toggle('schedule-briefing-view', briefingView);
 if (briefingView) {
+  window.addEventListener('storage', event => {
+    if (event.key !== areaFilterKey && event.key !== null) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(areaFilterKey));
+      selectedAreas = new Set(Array.isArray(saved) ? saved : []);
+    } catch {
+      return;
+    }
+    if (firebaseRole && !workspace.inert) render();
+  });
   window.setInterval(() => {
     if (!document.hidden && window.frameElement?.getClientRects().length &&
         firebaseRole && !workspace.inert) refreshSchedule();
