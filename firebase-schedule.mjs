@@ -58,6 +58,19 @@ export async function write(name,value,expected) {
   });
   return {value,version};
 }
+export async function publishSheetView(view, versions) {
+  const payload = JSON.stringify(view);
+  if (payload.length > 300000) throw new Error('공유 시트의 공정표가 너무 큽니다.');
+  await runTransaction(db, async transaction => {
+    const snapshots = await Promise.all(Object.keys(versions).map(name => transaction.get(sharedDoc(name))));
+    if (!Object.entries(versions).every(([name, version], index) => {
+      const data = snapshots[index].data();
+      return ((files.has(name) ? data?.revision : data?.payload) ?? null) === version;
+    })) throw new Error('공정표가 변경되었습니다. 새로고침하면 공유 시트가 다시 갱신됩니다.');
+    const ref = sharedDoc('sheetView');
+    if ((await transaction.get(ref)).data()?.payload !== payload) transaction.set(ref,{payload});
+  });
+}
 export async function start({container,onRoleChange}) {
   container.innerHTML='<form><label>이름 <input name="name" required maxlength="30"></label><button type="submit">이름 저장</button></form>'
     +'<span role="status"></span>';
