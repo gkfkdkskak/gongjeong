@@ -1857,7 +1857,7 @@ if (githubBuild) {
   access.hidden = false;
   workspace.hidden = true;
   $('refresh-schedule').disabled = true;
-  import('./firebase-schedule.mjs?v=3').then(async backend => {
+  import('./firebase-schedule.mjs?v=4').then(async backend => {
     firebaseSchedule = backend;
     await backend.start({container:access,onRoleChange(role) {
       firebaseRole = role;
@@ -1868,7 +1868,7 @@ if (githubBuild) {
       if (allowed) {
         refreshSchedule();
       } else {
-        $('shared-status').textContent = '이름 등록 후 권한이 있으면 공정표가 열립니다.';
+        $('shared-status').textContent = '이름을 등록하면 공정표가 열립니다.';
         for (const dialog of workspace.querySelectorAll('dialog[open]')) dialog.close();
         shared.clear();
       }
