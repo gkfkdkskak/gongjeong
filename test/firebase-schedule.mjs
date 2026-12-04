@@ -4,7 +4,7 @@ import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,onSnapsho
   from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
 const app = initializeApp({
-  apiKey:'AIzaSyCDPF-q2r046tOSyL2F9hhX41aMdIydgao',
+  apiKey:'AIzaSyCDPF-q2rO46tOSyL2F9hhX41aMdIydgao',
   authDomain:'gongjung-4a987.firebaseapp.com',
   projectId:'gongjung-4a987',
   appId:'1:443816017712:web:5e91b2dd2423e6b7c092f5'
