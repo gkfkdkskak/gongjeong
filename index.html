@@ -147,6 +147,10 @@ main{padding-block-start:16px}
 #history-delete{color:#9b2424;border-color:#e0b6b6}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #188680;outline-offset:2px}
 @media(max-width:600px){
+  #schedule{--area-width:66px;--trade-width:64px}
+  #schedule :is(.group-area,.schedule-trade,thead tr:first-child th:nth-child(-n+2)){
+    padding-inline:4px;font-size:12px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere
+  }
   .app-header{min-height:54px;padding:11px 12px}
   main{padding-block-start:9px}
   .schedule-card{padding:10px}
