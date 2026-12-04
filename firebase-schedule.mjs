@@ -1,6 +1,6 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,onSnapshot,runTransaction,setDoc,updateDoc}
+import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,onSnapshot,runTransaction,setDoc}
   from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
 const app = initializeApp({
@@ -74,20 +74,31 @@ export async function start({container,onRoleChange}) {
   await auth.authStateReady();
   const user=auth.currentUser ?? (await signInAnonymously(auth)).user;
   const member=doc(db,'scheduleMembers',user.uid);
+  const staffRole=name=>doc(db,'scheduleStaff',name);
   let profile=null, currentRole, revision=0;
+  let stopStaffWatch;
   function changeRole(role) {
     if(currentRole===role)return;
     currentRole=role;
     onRoleChange(role);
   }
   onSnapshot(member,snapshot=>{
+    stopStaffWatch?.();
     profile=snapshot.data() ?? null;
     const current=++revision;
     first.hidden=true;
     form.hidden=Boolean(profile);
     manage.hidden=profile?.role!=='admin';
-    status.textContent=profile ? profile.name+(profile.role==='pending'?' · 권한 승인 대기':'') : '이름을 등록하세요.';
-    changeRole(profile?.role ?? null);
+    const showRole=role=>{
+      status.textContent=profile ? profile.name+(role==='pending'?' · 권한 승인 대기':'') : '이름을 등록하세요.';
+      changeRole(role);
+    };
+    showRole(profile?.role ?? null);
+    if(profile && profile.role!=='admin') {
+      stopStaffWatch=onSnapshot(staffRole(profile.name),
+        value=>{ if(current===revision)showRole(value.data()?.role ?? profile.role); },
+        ()=>{ if(current===revision)status.textContent='이름에 지정된 권한을 불러오지 못했습니다.'; });
+    }
     if(profile?.role==='pending'){
       getDocFromServer(setup).then(result=>{
         if(current===revision)first.hidden=result.exists();
@@ -101,6 +112,10 @@ export async function start({container,onRoleChange}) {
     event.preventDefault();
     const name=new FormData(form).get('name').trim();
     if(!name)return;
+    if(name.includes('/') || ['.','..'].includes(name)){
+      status.textContent='이름에 슬래시(/)를 사용할 수 없습니다.';
+      return;
+    }
     try {
       await setDoc(member,{name,role:'pending'});
     } catch {status.textContent='이름을 등록하지 못했습니다.';}
@@ -121,10 +136,30 @@ export async function start({container,onRoleChange}) {
     list.textContent='직원 목록을 불러오는 중입니다.';
     dialog.showModal();
     try {
-      const people=await getDocsFromServer(collection(db,'scheduleMembers'));
-      list.replaceChildren();
-      for(const person of people.docs){
+      const [people, savedRoles]=await Promise.all([
+        getDocsFromServer(collection(db,'scheduleMembers')),
+        getDocsFromServer(collection(db,'scheduleStaff'))
+      ]);
+      const legacy=new Map();
+      const rank={pending:0,viewer:1,editor:2,admin:3};
+      for (const person of people.docs) {
         const {name,role}=person.data();
+        if(!legacy.has(name) || rank[role]>rank[legacy.get(name)]) legacy.set(name,role);
+      }
+      const byName=new Map(savedRoles.docs.map(person=>[person.id,person.data().role]));
+      for (const [name,role] of legacy) {
+        if(role!=='admin' && !byName.has(name) && ['viewer','editor'].includes(role)) {
+          await runTransaction(db,async transaction=>{
+            const ref=staffRole(name);
+            const existing=await transaction.get(ref);
+            if(existing.exists()) byName.set(name,existing.data().role);
+            else {transaction.set(ref,{role});byName.set(name,role);}
+          });
+        }
+      }
+      list.replaceChildren();
+      for(const [name,legacyRole] of legacy){
+        const role=legacyRole==='admin'?'admin':byName.get(name) ?? legacyRole;
         const row=document.createElement('li');
         row.textContent=name+' ';
         if(role==='admin')row.append('· 관리자');
@@ -136,7 +171,7 @@ export async function start({container,onRoleChange}) {
           let previous=role;
           select.onchange=async ()=>{
             select.disabled=true;
-            try {await updateDoc(person.ref,{role:select.value});previous=select.value;}
+            try {await setDoc(staffRole(name),{role:select.value});previous=select.value;}
             catch{select.value=previous;alert('권한을 저장하지 못했습니다.');}
             finally{select.disabled=false;}
           };
