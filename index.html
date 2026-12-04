@@ -1826,6 +1826,7 @@ $('import-file').onchange = async event => {
 async function refreshSchedule() {
   workspace.inert = true;
   $('shared-status').textContent = '공유 공정표를 불러오는 중…';
+  if (firebaseSchedule) refreshSharedZoning();
   try {
     const [steel,electrical,sharedRules,workbook] = await Promise.allSettled(
       ['steel','electrical','rules','workbook'].map(readShared)
@@ -2001,6 +2002,8 @@ const zoningInput = $('zoning-file');
 const zoningStatus = $('zoning-status');
 let zoningUrl;
 let zoningLoaded = false;
+let zoningRefresh;
+let displayedZoningVersion;
 function zoningDatabase() {
   return new Promise((resolve,reject) => {
     const request = indexedDB.open('schedule-zoning-drawing',1);
@@ -2054,14 +2057,26 @@ function showZoningDrawing(file) {
 $('open-zoning').onclick = async () => {
   zoningDialog.showModal();
   if (!firebaseSchedule) return;
-  try {
-    const saved = await readShared('zoning');
-    if (saved) {
-      const bytes = Uint8Array.from(atob(saved.base64),character=>character.charCodeAt(0));
-      showZoningDrawing(new File([bytes],saved.name,{type:saved.type}));
-    }
-  } catch(error){ zoningStatus.textContent = error.message; }
+  await refreshSharedZoning();
 };
+function refreshSharedZoning() {
+  if (zoningRefresh) return zoningRefresh;
+  zoningRefresh = (async () => {
+    try {
+      const saved = await readShared('zoning');
+      const version = shared.get('zoning').version;
+      if (saved && displayedZoningVersion !== version) {
+        const bytes = Uint8Array.from(atob(saved.base64),character=>character.charCodeAt(0));
+        showZoningDrawing(new File([bytes],saved.name,{type:saved.type}));
+        displayedZoningVersion = version;
+      }
+      zoningStatus.textContent = saved ? '' : '등록된 공유 조닝 도면이 없습니다.';
+    } catch(error) {
+      zoningStatus.textContent = '공유 조닝 도면을 불러오지 못했습니다. '+error.message;
+    }
+  })().finally(()=>{zoningRefresh = null;});
+  return zoningRefresh;
+}
 async function restoreZoningDrawing() {
   if (zoningLoaded) return;
   zoningLoaded = true;
@@ -2082,13 +2097,16 @@ zoningInput.onchange = async () => {
   zoningStatus.textContent = '';
   try {
     if (firebaseSchedule) {
+      if (zoningRefresh) await zoningRefresh;
       if (!shared.has('zoning')) await readShared('zoning');
       const bytes = new Uint8Array(await file.arrayBuffer());
       let binary = '';
       for (let offset=0;offset<bytes.length;offset+=32768) binary += String.fromCharCode(...bytes.subarray(offset,offset+32768));
       await writeShared('zoning',{name:file.name,type:zoningFileType(file),base64:btoa(binary)});
+      displayedZoningVersion = shared.get('zoning').version;
     } else await zoningStorage(file);
     showZoningDrawing(file);
+    if (firebaseSchedule) zoningStatus.textContent = '공유 조닝 도면을 저장했습니다.';
   } catch(error) {
     if (!firebaseSchedule) showZoningDrawing(file);
     zoningStatus.textContent = firebaseSchedule ? error.message : '이 브라우저에 도면을 저장할 수 없어 현재 화면에서만 표시합니다.';
