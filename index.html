@@ -565,6 +565,14 @@ function useSharedRules(next) {
   hasSavedSharedRules = true;
   try { localStorage.setItem(savedSharedRulesKey,JSON.stringify(next)); } catch {}
 }
+function applyStoredRules(value) {
+  if (!Array.isArray(value)) return false;
+  useSharedRules(value);
+  if (pendingSharedRules && JSON.stringify(pendingSharedRules) === JSON.stringify(value)) {
+    rememberPendingRules(null);
+  }
+  return true;
+}
 function workdaysBefore(start, offset, duration) {
   let date = start;
   const dates = [];
@@ -1970,11 +1978,15 @@ $('import-file').onchange = async event => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let binary = '';
     for (let offset=0;offset<bytes.length;offset+=32768) binary += String.fromCharCode(...bytes.subarray(offset,offset+32768));
+    const storedRules = await readShared('rules');
+    applyStoredRules(storedRules);
     await writeShared('workbook',{name:file.name,base64:btoa(binary)});
     source = {name:file.name,cells:result.cells,monthlySheet:result.monthlySheet};
     base = result.parsed;
     showWorkbook(file,result.sheets);
-    $('import-status').textContent = '공유 공정표를 갱신했습니다.';
+    $('import-status').textContent = pendingSharedRules
+      ? '공유 공정표를 갱신했습니다. 임시 저장한 자동 설정은 설정 창에서 공유 저장할 수 있습니다.'
+      : '기존 자동 설정을 유지하고 공유 공정표를 갱신했습니다.';
     render();
   } catch(error) {
     $('import-status').textContent = '불러오기 실패. ' + error.message;
@@ -1993,11 +2005,7 @@ async function refreshSchedule() {
     );
     if (steel.status === 'fulfilled') entries = steel.value ?? [];
     if (electrical.status === 'fulfilled') manualEntries = electrical.value ?? [];
-    const loadedRules = sharedRules.status === 'fulfilled' && Array.isArray(sharedRules.value);
-    if (loadedRules) useSharedRules(sharedRules.value);
-    if (loadedRules && pendingSharedRules && JSON.stringify(pendingSharedRules) === JSON.stringify(sharedRules.value)) {
-      rememberPendingRules(null);
-    }
+    const loadedRules = sharedRules.status === 'fulfilled' && applyStoredRules(sharedRules.value);
     if (workbook.status === 'fulfilled') await loadOriginal(workbook.value);
     render();
     const failed = [steel,electrical,sharedRules,workbook].some(result => result.status === 'rejected');
