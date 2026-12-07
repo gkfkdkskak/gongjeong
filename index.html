@@ -169,7 +169,9 @@ main{padding-block-start:16px}
 #export-schedule{border-color:#a1c8c4;color:#175e57}
 #building-color-index,#rule-color-index{gap:6px;font-size:13px;margin:8px 0}
 #planner-panel>.scroll{border:1px solid #dce6eb;border-radius:8px}
-#workbook-history .history-controls{padding:10px;border-radius:8px;background:#f4f8fa}
+#workbook-history{width:min(1050px,94vw)}
+#workbook-history .history-controls{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;align-items:end}
+.schedule-briefing-view #open-workbook-history{display:none}
 #history-delete{color:#9b2424;border-color:#e0b6b6}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #188680;outline-offset:2px}
 @media(max-width:600px){
@@ -189,7 +191,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 <div id="schedule-access" hidden></div>
 <main inert>
 <section class="schedule-card">
-<div class="schedule-top"><div class="schedule-controls"><div class="schedule-actions"><div class="panel-toggle" role="group" aria-label="공정표 보기"><button id="show-original" aria-pressed="false">엑셀 원본 보기</button><button id="show-planner" aria-pressed="true">전기 공정 포함</button></div><div class="schedule-settings"><button type="button" id="open-construction-settings" aria-haspopup="dialog">공종 분류 설정</button><button type="button" id="open-auto-settings" aria-haspopup="dialog">전기 공정 자동 설정</button></div></div>
+<div class="schedule-top"><div class="schedule-controls"><div class="schedule-actions"><div class="panel-toggle" role="group" aria-label="공정표 보기"><button id="show-original" aria-pressed="false">엑셀 원본 보기</button><button id="show-planner" aria-pressed="true">전기 공정 포함</button></div><div class="schedule-settings"><button type="button" id="open-construction-settings" aria-haspopup="dialog">공종 분류 설정</button><button type="button" id="open-auto-settings" aria-haspopup="dialog">전기 공정 자동 설정</button><button type="button" id="open-workbook-history" aria-haspopup="dialog">공정표 버전</button></div></div>
 <div class="schedule-files" role="group" aria-label="엑셀과 공정표 버전"><div class="import schedule-import"><input type="file" id="import-file" accept=".xlsx" class="schedule-import-input"><label for="import-file" title="주간 또는 DL 월간 공정표의 .xlsx 파일을 선택하세요.">공유 공정표 엑셀 등록</label></div><span id="source-name"></span>
 </div>
 <p id="import-status" role="status" class="muted"></p>
@@ -204,6 +206,18 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 <button type="button" id="open-zoning" aria-label="조닝 도면 크게 보기 또는 불러오기" aria-haspopup="dialog">
 <span id="zoning-thumbnail" aria-hidden="true"></span><span>조닝 도면</span>
 </button></div>
+<dialog class="auto-dialog" id="workbook-history">
+<h2>공정표 버전</h2>
+<p class="note muted">이 브라우저에 저장된 이전 버전과 현재 공유본을 비교합니다.</p>
+<div class="history-controls">
+<label>기준 버전<select id="history-before"></select></label>
+<label>비교·삭제 대상<select id="history-after"></select></label>
+<button type="button" id="history-delete">선택 버전 삭제</button>
+<button type="button" id="history-compare" class="primary">타설일 비교</button>
+</div><p id="history-status" role="status"></p>
+<div class="scroll"><table id="history-changes" hidden aria-label="타설일 변경 내역"></table></div>
+<form method="dialog"><button>닫기</button></form>
+</dialog>
 <dialog class="auto-dialog" id="zoning-dialog" aria-labelledby="zoning-title">
 <h2 id="zoning-title">조닝 도면</h2>
 <div class="zoning-toolbar">
@@ -1951,6 +1965,159 @@ $('zoom-reset').onclick = () => setScheduleZoom(100);
 $('show-original').onclick = () => togglePlanner(false);
 $('show-planner').onclick = () => togglePlanner(true);
 $('show-hidden').onchange = renderOriginal;
+function workbookVersionStorage({file,id,savedAt=Date.now(),deleteId}={}) {
+  return new Promise((resolve,reject)=>{
+    const request = indexedDB.open('gongjeong-workbooks',2);
+    request.onupgradeneeded = event => {
+      const database = request.result;
+      const versions = database.createObjectStore('versions',{keyPath:'id',autoIncrement:true});
+      if (event.oldVersion===1) {
+        const latest = request.transaction.objectStore('files').get('latest');
+        latest.onsuccess = () => {
+          if (latest.result?.blob) versions.add(latest.result);
+        };
+      }
+    };
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('다른 탭에서 공정관리를 열어 두었습니다.'));
+    request.onsuccess = () => {
+      const database = request.result;
+      const deleting = deleteId!==undefined;
+      const hasLegacyStore = deleting && database.objectStoreNames.contains('files');
+      const transaction = database.transaction(hasLegacyStore ? ['versions','files'] : 'versions',file || deleting ? 'readwrite' : 'readonly');
+      const store = transaction.objectStore('versions');
+      const result = deleting ? store.delete(deleteId)
+        : file ? store.put({id,name:file.name,blob:file,savedAt}) : store.getAll();
+      if (hasLegacyStore) transaction.objectStore('files').clear();
+      transaction.oncomplete = () => { database.close(); resolve(result.result); };
+      transaction.onabort = () => { database.close(); reject(transaction.error); };
+    };
+  });
+}
+function versionFile(version) {
+  return new File([version.blob],version.name,{type:version.blob.type});
+}
+function versionOrder(a,b) {
+  return (b.savedAt ?? 0)-(a.savedAt ?? 0);
+}
+function workbookPourDates(parsed) {
+  const areas = new Map();
+  for (const group of parsed.groups) {
+    for (const lane of group.lanes) {
+      for (const [date,mark] of Object.entries(lane.marks)) {
+        if (!markWorks(mark).some(work=>/타\s*설/.test(work.label))) continue;
+        if (!areas.has(group.area)) areas.set(group.area,new Set());
+        areas.get(group.area).add(date);
+      }
+    }
+  }
+  return areas;
+}
+function compareWorkbookPourDates(before,after) {
+  const oldAreas = workbookPourDates(before);
+  const newAreas = workbookPourDates(after);
+  const areas = [...new Set([...oldAreas.keys(),...newAreas.keys()])];
+  return areas.sort((a,b)=>a.localeCompare(b,'ko',{numeric:true})).flatMap(area=>{
+    const oldDates = [...(oldAreas.get(area) ?? [])].sort();
+    const newDates = [...(newAreas.get(area) ?? [])].sort();
+    if (oldDates.join()===newDates.join()) return [];
+    const type = !oldDates.length ? '추가' : !newDates.length ? '삭제' : '날짜 변경';
+    return [{area,oldDates,newDates,type}];
+  });
+}
+function summarizeWorkDates(dates) {
+  const ranges = [];
+  for (const date of dates) {
+    const last = ranges.at(-1);
+    if (last && add(last[1],1)===date) last[1] = date;
+    else ranges.push([date,date]);
+  }
+  return ranges.map(([first,last])=>first===last ? first : first+' ~ '+last).join(', ') || '—';
+}
+const historyBefore = $('history-before');
+const historyAfter = $('history-after');
+const historyStatus = $('history-status');
+const historyChanges = $('history-changes');
+let historyVersions = [];
+
+function sharedWorkbookFile(saved) {
+  const bytes = Uint8Array.from(atob(saved.base64),letter=>letter.charCodeAt(0));
+  return new File([bytes],saved.name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function updateHistoryActions(busy = false) {
+  historyBefore.disabled = historyAfter.disabled = busy;
+  $('history-delete').disabled = busy || !historyAfter.value || historyAfter.value === 'current';
+  $('history-compare').disabled = busy || !historyBefore.value || !historyAfter.value || historyBefore.value === historyAfter.value;
+}
+async function reloadHistory() {
+  const saved = (await workbookVersionStorage()).sort(versionOrder);
+  const current = shared.get('workbook')?.value;
+  historyVersions = current ? [{id:'current',name:current.name,file:sharedWorkbookFile(current)}, ...saved] : saved;
+  for (const select of [historyBefore,historyAfter]) {
+    select.replaceChildren(...historyVersions.map(version=>{
+      const option = document.createElement('option');
+      option.value = version.id;
+      const label = version.id === 'current' ? '현재 공유본' : new Date(version.savedAt).toLocaleString('ko-KR');
+      option.textContent = label+' · '+version.name;
+      return option;
+    }));
+  }
+  historyBefore.selectedIndex = historyVersions.length > 1 ? 1 : 0;
+  historyChanges.hidden = true;
+  historyStatus.textContent = historyVersions.length > 1 ? '' : '비교하려면 버전이 2개 이상 필요합니다.';
+}
+$('open-workbook-history').onclick = async () => {
+  $('workbook-history').showModal();
+  updateHistoryActions(true);
+  try { await reloadHistory(); }
+  catch (error) {
+    historyBefore.replaceChildren();
+    historyAfter.replaceChildren();
+    historyChanges.hidden = true;
+    historyStatus.textContent = '버전 목록을 열 수 없습니다. '+error.message;
+  } finally { updateHistoryActions(); }
+};
+historyBefore.onchange = historyAfter.onchange = () => {
+  historyChanges.hidden = true;
+  historyStatus.textContent = '';
+  updateHistoryActions();
+};
+function selectedHistoryVersion(select) {
+  return historyVersions.find(version=>String(version.id)===select.value);
+}
+$('history-delete').onclick = async () => {
+  const version = selectedHistoryVersion(historyAfter);
+  if (!version || version.id==='current' || !confirm('공정표 버전 ‘'+version.name+'’을 삭제할까요?')) return;
+  updateHistoryActions(true);
+  try {
+    await workbookVersionStorage({deleteId:version.id});
+    await reloadHistory();
+    historyStatus.textContent = '선택한 버전을 삭제했습니다.';
+  } catch (error) {
+    historyStatus.textContent = '버전 목록을 갱신하지 못했습니다. '+error.message;
+  } finally { updateHistoryActions(); }
+};
+$('history-compare').onclick = async () => {
+  const before = selectedHistoryVersion(historyBefore);
+  const after = selectedHistoryVersion(historyAfter);
+  if (!before || !after || before.id===after.id) return;
+  updateHistoryActions(true);
+  historyChanges.hidden = true;
+  try {
+    const [oldResult,newResult] = await Promise.all([before,after].map(version=>readSchedule(version.file ?? versionFile(version))));
+    if (!oldResult.parsed || !newResult.parsed) throw new Error('비교할 공정표 시트를 찾을 수 없습니다.');
+    const changes = compareWorkbookPourDates(oldResult.parsed,newResult.parsed);
+    const body = header(historyChanges,['변경','동·구간','기준 버전 타설일','비교 버전 타설일']);
+    for (const change of changes) {
+      const row = body.insertRow();
+      [change.type,change.area,summarizeWorkDates(change.oldDates),summarizeWorkDates(change.newDates)].forEach(value=>cell(row,value));
+    }
+    historyChanges.hidden = !changes.length;
+    historyStatus.textContent = changes.length ? '타설일이 달라진 동·구간 '+changes.length+'곳' : '타설일 변경이 없습니다.';
+  } catch (error) {
+    historyStatus.textContent = '비교할 수 없습니다. '+error.message;
+  } finally { updateHistoryActions(); }
+};
 async function loadOriginal(saved) {
   if (!saved) {
     $('workbook-status').textContent = '엑셀 파일 또는 Google 스프레드시트에서 내려받은 .xlsx 파일을 불러오세요.';
@@ -1980,6 +2147,10 @@ $('import-file').onchange = async event => {
     for (let offset=0;offset<bytes.length;offset+=32768) binary += String.fromCharCode(...bytes.subarray(offset,offset+32768));
     const storedRules = await readShared('rules');
     applyStoredRules(storedRules);
+    const previous = shared.get('workbook');
+    const archiveFailed = previous?.value && !await workbookVersionStorage({
+      file:sharedWorkbookFile(previous.value),id:previous.version ?? undefined
+    }).then(()=>true,()=>false);
     await writeShared('workbook',{name:file.name,base64:btoa(binary)});
     source = {name:file.name,cells:result.cells,monthlySheet:result.monthlySheet};
     base = result.parsed;
@@ -1987,6 +2158,7 @@ $('import-file').onchange = async event => {
     $('import-status').textContent = pendingSharedRules
       ? '공유 공정표를 갱신했습니다. 임시 저장한 자동 설정은 설정 창에서 공유 저장할 수 있습니다.'
       : '기존 자동 설정을 유지하고 공유 공정표를 갱신했습니다.';
+    if (archiveFailed) $('import-status').textContent += ' 이전 엑셀을 이 브라우저에 보관하지 못했습니다.';
     render();
   } catch(error) {
     $('import-status').textContent = '불러오기 실패. ' + error.message;
