@@ -1228,7 +1228,8 @@ const briefingView = githubBuild && new URLSearchParams(location.search).get('vi
 document.documentElement.classList.toggle('schedule-briefing-view', briefingView);
 if (briefingView) {
   const toolbar = document.querySelector('#planner-panel > .toolbar');
-  toolbar.append($('workbook-version-control'),$('area-filter'));
+  if (new URLSearchParams(location.search).get('versionControl') !== 'parent') toolbar.append($('workbook-version-control'));
+  toolbar.append($('area-filter'));
   toolbar.after($('import-status'));
   window.setInterval(() => {
     if (!document.hidden && window.frameElement?.getClientRects().length &&
@@ -2179,6 +2180,7 @@ async function showSelectedWorkbook(version) {
   displayedWorkbookVersion = String(version.id);
   rememberDisplayedWorkbook(displayedWorkbookVersion);
   activeWorkbookSelect.value = displayedWorkbookVersion;
+  activeWorkbookSelect.dispatchEvent(new Event('workbook-version-displayed'));
   allScheduleStart = null;
   view.value = defaultScheduleStart();
   source = {name:file.name,cells:result.cells,monthlySheet:result.monthlySheet};
@@ -2199,6 +2201,7 @@ activeWorkbookSelect.onchange = async () => {
     $('import-status').textContent = '선택한 버전을 열지 못했습니다. '+error.message;
   } finally {
     activeWorkbookSelect.value = displayedWorkbookVersion;
+    activeWorkbookSelect.dispatchEvent(new Event('workbook-version-displayed'));
     workspace.inert = false;
   }
 };
