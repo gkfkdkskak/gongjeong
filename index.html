@@ -2476,7 +2476,8 @@ function scheduleWorkbook(table) {
     return palette.get(key).id;
   }
   const occupied = new Set(), merges = [];
-  const rows = Array.from(table.rows,(row,index) => {
+  const exportRows = Array.from(table.rows).filter(row=>!row.querySelector('.schedule-scroll-cell'));
+  const rows = exportRows.map((row,index) => {
     const y = index+1;
     let x = 1;
     const cells = [];
