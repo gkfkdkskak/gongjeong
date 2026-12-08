@@ -171,7 +171,11 @@ main{padding-block-start:16px}
 #planner-panel>.scroll{border:1px solid #dce6eb;border-radius:8px}
 #workbook-history{width:min(1050px,94vw)}
 #workbook-history .history-controls{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;align-items:end}
-.schedule-briefing-view :is(#open-workbook-history,.active-workbook-version){display:none}
+.schedule-briefing-view #open-workbook-history{display:none}
+.schedule-briefing-view #planner-panel>.toolbar .active-workbook-version{flex:1 1 170px}
+.schedule-briefing-view #active-workbook-version{max-width:min(230px,100%);width:100%}
+.schedule-briefing-view #import-status{margin:0 0 6px}
+.schedule-briefing-view #import-status:empty{display:none}
 .active-workbook-version{display:flex;align-items:center;gap:6px;min-width:0}
 #active-workbook-version{min-width:0;max-width:min(240px,55vw)}
 #history-delete{color:#9b2424;border-color:#e0b6b6}
@@ -194,7 +198,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 <main inert>
 <section class="schedule-card">
 <div class="schedule-top"><div class="schedule-controls"><div class="schedule-actions"><div class="panel-toggle" role="group" aria-label="공정표 보기"><button id="show-original" aria-pressed="false">엑셀 원본 보기</button><button id="show-planner" aria-pressed="true">전기 공정 포함</button></div><div class="schedule-settings"><button type="button" id="open-construction-settings" aria-haspopup="dialog">공종 분류 설정</button><button type="button" id="open-auto-settings" aria-haspopup="dialog">전기 공정 자동 설정</button><button type="button" id="open-workbook-history" aria-haspopup="dialog">공정표 버전</button></div></div>
-<div class="schedule-files" role="group" aria-label="엑셀과 공정표 버전"><div class="import schedule-import"><input type="file" id="import-file" accept=".xlsx" class="schedule-import-input"><label for="import-file" title="주간 또는 DL 월간 공정표의 .xlsx 파일을 선택하세요.">공유 공정표 엑셀 등록</label></div><label class="active-workbook-version">표시 버전 <select id="active-workbook-version" disabled><option>버전 불러오는 중</option></select></label><span id="source-name"></span>
+<div class="schedule-files" role="group" aria-label="엑셀과 공정표 버전"><div class="import schedule-import"><input type="file" id="import-file" accept=".xlsx" class="schedule-import-input"><label for="import-file" title="주간 또는 DL 월간 공정표의 .xlsx 파일을 선택하세요.">공유 공정표 엑셀 등록</label></div><label class="active-workbook-version" id="workbook-version-control">표시 버전 <select id="active-workbook-version" disabled><option>버전 불러오는 중</option></select></label><span id="source-name"></span>
 </div>
 <p id="import-status" role="status" class="muted"></p>
 </div>
@@ -1223,7 +1227,9 @@ const githubBuild = document.documentElement.hasAttribute('data-github');
 const briefingView = githubBuild && new URLSearchParams(location.search).get('view') === 'briefing';
 document.documentElement.classList.toggle('schedule-briefing-view', briefingView);
 if (briefingView) {
-  document.querySelector('#planner-panel > .toolbar').append($('area-filter'));
+  const toolbar = document.querySelector('#planner-panel > .toolbar');
+  toolbar.append($('workbook-version-control'),$('area-filter'));
+  toolbar.after($('import-status'));
   window.setInterval(() => {
     if (!document.hidden && window.frameElement?.getClientRects().length &&
         firebaseRole && !workspace.inert) refreshSchedule();
@@ -2052,7 +2058,9 @@ const historyStatus = $('history-status');
 const historyChanges = $('history-changes');
 let historyVersions = [];
 let displayedWorkbookVersion = 'current';
-const displayedWorkbookKey = 'gongjeong-active-workbook-version';
+const displayedWorkbookKey = briefingView
+  ? 'gongjeong-briefing-workbook-version'
+  : 'gongjeong-active-workbook-version';
 const workbookHashPrefix = '#workbook=';
 function savedDisplayedWorkbook() {
   if (location.hash.startsWith(workbookHashPrefix)) {
@@ -2185,7 +2193,7 @@ activeWorkbookSelect.onchange = async () => {
   rememberDisplayedWorkbook(String(version.id));
   try {
     await showSelectedWorkbook(version);
-    $('import-status').textContent = version.id === 'current' ? '' : '이전 공정표를 표시 중입니다.';
+    $('import-status').textContent = version.id === 'current' || briefingView ? '' : '이전 공정표를 표시 중입니다.';
   } catch (error) {
     rememberDisplayedWorkbook(displayedWorkbookVersion);
     $('import-status').textContent = '선택한 버전을 열지 못했습니다. '+error.message;
@@ -2195,7 +2203,6 @@ activeWorkbookSelect.onchange = async () => {
   }
 };
 async function restoreDisplayedWorkbook() {
-  if (document.documentElement.classList.contains('schedule-briefing-view')) return false;
   await refreshWorkbookVersions();
   const savedId = savedDisplayedWorkbook();
   if (!savedId) return false;
@@ -2205,7 +2212,7 @@ async function restoreDisplayedWorkbook() {
     return false;
   }
   if (displayedWorkbookVersion !== savedId) await showSelectedWorkbook(version);
-  $('import-status').textContent = '이전 공정표를 표시 중입니다.';
+  $('import-status').textContent = briefingView ? '' : '이전 공정표를 표시 중입니다.';
   return true;
 }
 async function loadOriginal(saved) {
