@@ -2053,7 +2053,18 @@ const historyChanges = $('history-changes');
 let historyVersions = [];
 let displayedWorkbookVersion = 'current';
 const displayedWorkbookKey = 'gongjeong-active-workbook-version';
+const workbookHashPrefix = '#workbook=';
+function savedDisplayedWorkbook() {
+  if (location.hash.startsWith(workbookHashPrefix)) {
+    try { return decodeURIComponent(location.hash.slice(workbookHashPrefix.length)); } catch {}
+  }
+  try { return localStorage.getItem(displayedWorkbookKey); } catch { return null; }
+}
 function rememberDisplayedWorkbook(id) {
+  const hash = id === 'current' ? '' : workbookHashPrefix+encodeURIComponent(id);
+  if (hash !== location.hash && (hash || location.hash.startsWith(workbookHashPrefix))) {
+    try { history.replaceState(history.state,'',location.pathname+location.search+hash); } catch {}
+  }
   try {
     if (id === 'current') localStorage.removeItem(displayedWorkbookKey);
     else localStorage.setItem(displayedWorkbookKey,id);
@@ -2172,10 +2183,12 @@ activeWorkbookSelect.onchange = async () => {
   const version = selectedHistoryVersion(activeWorkbookSelect);
   if (!version) return;
   workspace.inert = true;
+  rememberDisplayedWorkbook(String(version.id));
   try {
     await showSelectedWorkbook(version);
     $('import-status').textContent = version.id === 'current' ? '' : '이전 공정표를 표시 중입니다.';
   } catch (error) {
+    rememberDisplayedWorkbook(displayedWorkbookVersion);
     $('import-status').textContent = '선택한 버전을 열지 못했습니다. '+error.message;
   } finally {
     activeWorkbookSelect.value = displayedWorkbookVersion;
@@ -2185,8 +2198,7 @@ activeWorkbookSelect.onchange = async () => {
 async function restoreDisplayedWorkbook() {
   if (document.documentElement.classList.contains('schedule-briefing-view')) return false;
   await refreshWorkbookVersions();
-  let savedId;
-  try { savedId = localStorage.getItem(displayedWorkbookKey); } catch {}
+  const savedId = savedDisplayedWorkbook();
   if (!savedId) return false;
   const version = historyVersions.find(item=>String(item.id)===savedId);
   if (!version) {
@@ -2274,10 +2286,17 @@ async function refreshSchedule() {
     if (steel.status === 'fulfilled') entries = steel.value ?? [];
     if (electrical.status === 'fulfilled') manualEntries = electrical.value ?? [];
     const loadedRules = sharedRules.status === 'fulfilled' && applyStoredRules(sharedRules.value);
-    const restoredVersion = await restoreDisplayedWorkbook().catch(()=>false);
+    let restoreError;
+    const restoredVersion = await restoreDisplayedWorkbook().catch(error=>{
+      restoreError = error;
+      return false;
+    });
     if (!restoredVersion && workbook.status === 'fulfilled') {
       await loadOriginal(workbook.value);
       activeWorkbookSelect.value = displayedWorkbookVersion;
+    }
+    if (restoreError && savedDisplayedWorkbook()) {
+      $('import-status').textContent = '저장한 표시 버전을 다시 열지 못했습니다. '+restoreError.message;
     }
     render();
     const failed = [steel,electrical,sharedRules,workbook].some(result => result.status === 'rejected');
