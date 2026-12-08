@@ -329,7 +329,7 @@ function weekdayStyle(date) {
   return day === 6 ? 'weekday-saturday' : '';
 }
 function localScheduleDate(now = new Date()) {
-  return iso(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+  return iso(now.getTime()+9*60*60*1000);
 }
 function defaultScheduleStart(now = new Date()) {
   const today = localScheduleDate(now);
@@ -1043,7 +1043,7 @@ function renderRuleIndex(){
   }
 }
 let schedulePeriod = $('period').value;
-let allScheduleStart = '';
+let allScheduleStart = null;
 function periodEnd(first, period, customEnd) {
   if (period === 'custom') return customEnd;
   if (!period.endsWith('m')) return add(first,Number(period)-1);
@@ -1134,11 +1134,11 @@ function render() {
   const scopedManual = manualEntries.filter(inScope);
   const range = all ? completeScheduleRange(sourceGroups,scopedSteel,scopedManual) : null;
   const today = briefingView ? iso(Date.now()+9*60*60*1000) : localScheduleDate();
-  const first = all ? (allScheduleStart || range.first || defaultScheduleStart()) : (briefingView ? today : view.value);
+  const first = all ? (allScheduleStart === '' ? range.first || defaultScheduleStart() : allScheduleStart ?? defaultScheduleStart()) : (briefingView ? today : view.value);
   if (all) view.value = first;
   $('prev').hidden = all;
   $('next').hidden = all;
-  $('reset-schedule-start').hidden = !all || !allScheduleStart;
+  $('reset-schedule-start').hidden = !all || !range.first || first === range.first;
   const custom = schedulePeriod === 'custom';
   const endField = $('custom-end');
   $('custom-end-field').hidden = !custom;
@@ -1287,7 +1287,7 @@ form.onsubmit = async event => {
 };
 $('cancel').onclick = reset;
 view.onchange = () => {
-  if (schedulePeriod === 'all') allScheduleStart = view.value;
+  if (schedulePeriod === 'all') allScheduleStart = view.value || null;
   else if (!view.value) view.value = defaultScheduleStart();
   render();
 };
