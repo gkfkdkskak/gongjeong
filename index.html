@@ -204,7 +204,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 <div class="area-filter-panel"><button type="button" id="area-filter-reset">전체 보기</button><div id="area-filter-options"></div><button type="button" id="save-briefing-areas" class="primary" hidden>브리핑에 저장</button><p id="area-share-status" role="status"></p></div>
 </details>
 <label>기간<select id="period"><option value="7">1주</option><option value="14">2주</option><option value="21">3주</option><option value="28">4주</option><option value="2m">2달</option><option value="3m">3달</option><option value="all" selected>전체보기</option><option value="custom">직접 지정</option></select></label>
-</div><div class="nav schedule-date-controls"><button id="prev" aria-label="이전 주">‹</button><label>시작일<input id="view" type="date"></label><button type="button" id="reset-schedule-start" hidden>전체 범위</button><label id="custom-end-field" hidden>종료일<input id="custom-end" type="date"></label><button id="next" aria-label="다음 주">›</button><button type="button" id="export-schedule">엑셀 출력</button></div></div>
+</div><div class="nav schedule-date-controls"><button id="prev" aria-label="이전 주">‹</button><label>시작일<input id="view" type="date"></label><button type="button" id="apply-schedule-start">시작일 적용</button><button type="button" id="reset-schedule-start" hidden>전체 범위</button><label id="custom-end-field" hidden>종료일<input id="custom-end" type="date"></label><button id="next" aria-label="다음 주">›</button><button type="button" id="export-schedule">엑셀 출력</button></div></div>
 <button type="button" id="open-zoning" aria-label="조닝 도면 크게 보기 또는 불러오기" aria-haspopup="dialog">
 <span id="zoning-thumbnail" aria-hidden="true"></span><span>조닝 도면</span>
 </button></div>
@@ -1136,8 +1136,8 @@ function render() {
   const scopedManual = manualEntries.filter(inScope);
   const range = all ? completeScheduleRange(sourceGroups,scopedSteel,scopedManual) : null;
   const today = briefingView ? iso(Date.now()+9*60*60*1000) : localScheduleDate();
-  const first = all ? (allScheduleStart === '' ? range.first || defaultScheduleStart() : allScheduleStart ?? defaultScheduleStart()) : (briefingView ? today : view.value);
-  if (all) view.value = first;
+  const first = all ? (allScheduleStart === '' ? range.first || defaultScheduleStart() : allScheduleStart ?? defaultScheduleStart()) : (briefingView ? today : view.value || defaultScheduleStart());
+  if (all && document.activeElement !== view) view.value = first;
   $('prev').hidden = all;
   $('next').hidden = all;
   $('reset-schedule-start').hidden = !all || !range.first || first === range.first;
@@ -1288,14 +1288,23 @@ form.onsubmit = async event => {
   if (await save('철근 공정과 자동 배치 규칙을 반영했습니다.')) $('date-entry').close();
 };
 $('cancel').onclick = reset;
-view.onchange = () => {
-  if (schedulePeriod === 'all') allScheduleStart = view.value || null;
-  else if (!view.value) view.value = defaultScheduleStart();
+function applyScheduleStart() {
+  if (!view.value || !view.reportValidity()) return;
+  if (schedulePeriod === 'all') allScheduleStart = view.value;
   render();
+  $('schedule').closest('.scroll').scrollLeft = 0;
+}
+view.onchange = applyScheduleStart;
+view.onkeydown = event => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  applyScheduleStart();
 };
+$('apply-schedule-start').onclick = applyScheduleStart;
 $('reset-schedule-start').onclick = () => {
   allScheduleStart = '';
   render();
+  $('schedule').closest('.scroll').scrollLeft = 0;
 };
 function shiftSchedule(days) {
   const endField = $('custom-end');
