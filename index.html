@@ -168,7 +168,15 @@ main{padding-block-start:16px}
 }
 #export-schedule{border-color:#a1c8c4;color:#175e57}
 #building-color-index,#rule-color-index{gap:6px;font-size:13px;margin:8px 0}
-#planner-panel>.scroll{border:1px solid #dce6eb;border-radius:8px}
+#planner-panel>.scroll{border:1px solid #dce6eb;border-radius:8px;max-height:72vh}
+#planner-panel>.scroll::-webkit-scrollbar:horizontal{height:0}
+@supports not selector(::-webkit-scrollbar){#planner-panel>.scroll{scrollbar-width:none}}
+#schedule{border-collapse:separate;border-spacing:0}
+#schedule thead{position:sticky;top:0;z-index:4;background:#f4f8fa}
+#schedule thead .schedule-scroll-cell{padding:0;text-align:left}
+.schedule-scroll-strip{position:sticky;left:0;width:var(--schedule-viewport-width,0px);padding:0 8px;box-sizing:border-box}
+.schedule-scroll-strip input{display:block;width:100%;margin:0;padding:0;height:16px;accent-color:#0f655a;cursor:ew-resize}
+.schedule-scroll-strip[hidden]{display:none}
 #workbook-history{width:min(1050px,94vw)}
 #workbook-history .history-controls{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;align-items:end}
 .schedule-briefing-view #open-workbook-history{display:none}
@@ -799,6 +807,37 @@ function scheduleHeader(table, dates, today) {
   }
   return [body,Array.from(dayRow.cells)];
 }
+const scheduleTable = $('schedule');
+const scheduleScroll = scheduleTable.closest('.scroll');
+function syncScheduleSlider() {
+  const slider = $('schedule-horizontal-slider');
+  if (!slider) return;
+  const width = scheduleScroll.clientWidth;
+  const overflow = Math.max(0,scheduleScroll.scrollWidth-width);
+  scheduleTable.style.setProperty('--schedule-viewport-width',width+'px');
+  slider.parentElement.hidden = !overflow;
+  slider.max = String(overflow);
+  slider.value = String(Math.round(scheduleScroll.scrollLeft));
+}
+scheduleScroll.addEventListener('scroll',syncScheduleSlider,{passive:true});
+const scheduleResizeObserver = new ResizeObserver(syncScheduleSlider);
+scheduleResizeObserver.observe(scheduleScroll);
+scheduleResizeObserver.observe(scheduleTable);
+function addScheduleSlider(dateCount) {
+  const heading = cell(scheduleTable.tHead.insertRow(),'','schedule-scroll-cell','th');
+  heading.colSpan = dateCount+2;
+  const strip = document.createElement('div');
+  strip.className = 'schedule-scroll-strip';
+  const slider = document.createElement('input');
+  slider.id = 'schedule-horizontal-slider';
+  slider.type = 'range';
+  slider.min = '0';
+  slider.setAttribute('aria-label','공정표 날짜 좌우 스크롤');
+  slider.oninput = () => { scheduleScroll.scrollLeft = Number(slider.value); };
+  strip.append(slider);
+  heading.append(strip);
+  requestAnimationFrame(syncScheduleSlider);
+}
 function action(section, title, run) {
   const button = document.createElement('button');
   button.textContent = title;
@@ -1163,6 +1202,7 @@ function render() {
   $('source-name').textContent = source.name;
   $('source-name').title = source.name;
   const [schedule,dateHeaders] = scheduleHeader($('schedule'),dates,today);
+  addScheduleSlider(dates.length);
   schedule.onclick=event=>{
     const td=event.target.closest('td[data-date-index]');
     if(!td) return;
