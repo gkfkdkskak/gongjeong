@@ -2171,9 +2171,8 @@ async function showSelectedWorkbook(version) {
   displayedWorkbookVersion = String(version.id);
   rememberDisplayedWorkbook(displayedWorkbookVersion);
   activeWorkbookSelect.value = displayedWorkbookVersion;
-  const current = displayedWorkbookVersion === 'current';
-  allScheduleStart = current ? null : '';
-  view.value = current ? defaultScheduleStart() : result.parsed.first;
+  allScheduleStart = null;
+  view.value = defaultScheduleStart();
   source = {name:file.name,cells:result.cells,monthlySheet:result.monthlySheet};
   base = result.parsed;
   showWorkbook(file,result.sheets);
