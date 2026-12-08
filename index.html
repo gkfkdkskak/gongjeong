@@ -394,7 +394,8 @@ function renderAreaFilter(names) {
       else activeAreas.delete(name);
       if (briefingView) briefingAreaDraft = activeAreas;
       else {
-        selectedAreas = activeAreas;
+        if (input.checked) selectedAreas.add(name);
+        else selectedAreas.delete(name);
         saveAreaFilter();
       }
       $('area-share-status').textContent = '';
@@ -2051,6 +2052,13 @@ const historyStatus = $('history-status');
 const historyChanges = $('history-changes');
 let historyVersions = [];
 let displayedWorkbookVersion = 'current';
+const displayedWorkbookKey = 'gongjeong-active-workbook-version';
+function rememberDisplayedWorkbook(id) {
+  try {
+    if (id === 'current') localStorage.removeItem(displayedWorkbookKey);
+    else localStorage.setItem(displayedWorkbookKey,id);
+  } catch {}
+}
 const activeWorkbookSelect = $('active-workbook-version');
 
 function sharedWorkbookFile(saved) {
@@ -2150,6 +2158,8 @@ async function showSelectedWorkbook(version) {
   const result = await readSchedule(file);
   if (!result.parsed) throw new Error('선택한 버전에서 공정표 시트를 찾을 수 없습니다.');
   displayedWorkbookVersion = String(version.id);
+  rememberDisplayedWorkbook(displayedWorkbookVersion);
+  activeWorkbookSelect.value = displayedWorkbookVersion;
   const current = displayedWorkbookVersion === 'current';
   allScheduleStart = current ? null : '';
   view.value = current ? defaultScheduleStart() : result.parsed.first;
@@ -2172,6 +2182,21 @@ activeWorkbookSelect.onchange = async () => {
     workspace.inert = false;
   }
 };
+async function restoreDisplayedWorkbook() {
+  if (document.documentElement.classList.contains('schedule-briefing-view')) return false;
+  await refreshWorkbookVersions();
+  let savedId;
+  try { savedId = localStorage.getItem(displayedWorkbookKey); } catch {}
+  if (!savedId) return false;
+  const version = historyVersions.find(item=>String(item.id)===savedId);
+  if (!version) {
+    rememberDisplayedWorkbook('current');
+    return false;
+  }
+  if (displayedWorkbookVersion !== savedId) await showSelectedWorkbook(version);
+  $('import-status').textContent = '이전 공정표를 표시 중입니다.';
+  return true;
+}
 async function loadOriginal(saved) {
   if (!saved) {
     $('workbook-status').textContent = '엑셀 파일 또는 Google 스프레드시트에서 내려받은 .xlsx 파일을 불러오세요.';
@@ -2216,6 +2241,7 @@ $('import-file').onchange = async event => {
       file:sharedWorkbookFile(previous.value),id:previous.version ?? undefined
     }).then(()=>true,()=>false);
     await writeShared('workbook',{name:file.name,base64:btoa(binary)});
+    rememberDisplayedWorkbook('current');
     if (displayedWorkbookVersion !== 'current') {
       displayedWorkbookVersion = 'current';
       allScheduleStart = null;
@@ -2248,8 +2274,11 @@ async function refreshSchedule() {
     if (steel.status === 'fulfilled') entries = steel.value ?? [];
     if (electrical.status === 'fulfilled') manualEntries = electrical.value ?? [];
     const loadedRules = sharedRules.status === 'fulfilled' && applyStoredRules(sharedRules.value);
-    if (workbook.status === 'fulfilled') await loadOriginal(workbook.value);
-    await refreshWorkbookVersions().catch(()=>{ activeWorkbookSelect.disabled = true; });
+    const restoredVersion = await restoreDisplayedWorkbook().catch(()=>false);
+    if (!restoredVersion && workbook.status === 'fulfilled') {
+      await loadOriginal(workbook.value);
+      activeWorkbookSelect.value = displayedWorkbookVersion;
+    }
     render();
     const failed = [steel,electrical,sharedRules,workbook].some(result => result.status === 'rejected');
     $('shared-status').textContent = pendingSharedRules
